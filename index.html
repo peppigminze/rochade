@@ -76,7 +76,7 @@ progress{width:100%;accent-color:var(--gelb)}
 footer{padding:20px max(16px,3vw);background:var(--deep);font-size:14px;color:var(--soft)}
 </style>
 <div id="side">
- <section><p id="status" role="status">Lädt …</p><p id="open" class="soft"></p>
+ <section><p id="status" role="status">Lädt …</p><div id="why" style="display:grid;gap:8px" aria-live="polite" hidden></div><p id="open" class="soft"></p>
   <div class="row" id="playBtns"><button id="hint">Tipp</button><button id="undo">Zurücknehmen</button><button id="resign">Aufgeben</button><button id="toAna" class="main" hidden>Partie auswerten</button></div>
   <div id="lines" hidden></div>
   <div class="row" id="anaBtns" hidden><button id="review" class="main">Partie auswerten</button><button id="key">Nächster Schlüsselmoment</button><button id="retry">Besseren Zug suchen</button><button id="back" hidden>Zurück zur Partie</button><button id="live">Engine aus</button><button id="copy">PGN kopieren</button></div>

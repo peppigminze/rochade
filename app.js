@@ -1,5 +1,6 @@
 import { Chess } from './chess.js';
 import { KL, BAD, KEY, classify } from './review.js';
+import { explain } from './explain.js';
 import { COURSE } from './lessons.js';
 const mk = fen => new Chess(fen, { skipValidation: true }); // lessons use boards without kings
 const $ = id => document.getElementById(id);
@@ -79,6 +80,7 @@ class Engine {
       w.postMessage('setoption name UCI_LimitStrength value ' + !!job.elo);
       if (job.elo) w.postMessage('setoption name UCI_Elo value ' + job.elo);
       w.postMessage('setoption name MultiPV value ' + (job.multi || 1));
+      if (job.clear) w.postMessage('setoption name Clear Hash'); // full lines and the same review every time
       w.postMessage('position fen ' + job.fen);
       const best = await new Promise(done => {
         this.line = l => {
@@ -104,7 +106,7 @@ const evTxt = l => l.mate != null ? (l.mate < 0 ? '−' : '') + 'M' + Math.abs(l
 /* ---------- State ---------- */
 const ctx = (start = START) => ({ start, moves: [], ply: 0, flip: false });
 let S = { mode: 'play', play: { ...ctx(), color: 'w', level: 2, over: null, id: null, tc: null }, ana: { ...ctx(), you: 'w' }, train: ctx(), learn: ctx() };
-let sel = null, arrows = [], busy = false, playTok = 0, liveTok = 0, liveOn = ls.get('live', true), reviewing = 0, draws = [], pre = [], pen = false, ink = '#f08a00', lesson = null, stars = [], lState = '', puzzle = null, pState = '', lastLines = null, linesFen = '';
+let sel = null, arrows = [], busy = false, playTok = 0, liveTok = 0, liveOn = ls.get('live', true), reviewing = 0, draws = [], pre = [], pen = false, ink = '#f08a00', lesson = null, stars = [], lState = '', puzzle = null, pState = '', pWhy = '', lastLines = null, linesFen = '';
 let games = ls.get('games', []), puzzles = ls.get('puzzles', []), progress = ls.get('progress', []);
 const view = () => S.mode === 'list' ? S.ana : S[S.mode];
 const fenAt = (c, p = c.ply) => p ? c.moves[p - 1].fen : c.start;
@@ -321,7 +323,7 @@ function live() {
   engine.run({ fen, go: 'depth 20', multi: 3, live: true, valid: () => tok === liveTok, onInfo: l => { if (Date.now() - t > 250) { t = Date.now(); show(l) } } }).then(r => r && show(r.lines)).catch(() => { $('lines').textContent = 'Der Schachcomputer konnte nicht starten. Lade die Seite neu.' });
 }
 // After a weak move, show the better one instead of the engine's next idea
-const hintAlt = () => { const c = S.ana, i = c.ply - 1; if (!c.review || i < 0 || !BAD.includes(c.review.marks[i])) return false; arrows = [[c.review.best[i], '#2e9e44']]; return true };
+const hintAlt = () => { const c = S.ana, i = c.ply - 1; if (!c.review || i < 0 || !BAD.includes(c.review.marks[i])) return false; arrows = [[c.review.best[i], '#2e9e44'], ...(c.review.best[i + 1] ? [[c.review.best[i + 1], '#d3323f']] : [])]; return true };
 const cancelReview = () => { if (reviewing) { reviewing = 0; $('prog').hidden = true } };
 async function review() {
   const c = S.ana, job = reviewing = Date.now(), moves = c.moves, ev = []; if (!moves.length) { reviewing = 0; return }
@@ -330,7 +332,7 @@ async function review() {
     for (let i = 0; i <= moves.length; i++) {
       const fen = i ? moves[i - 1].fen : c.start, e = ended(fen);
       if (e) ev.push({ ...e, pv: [] });
-      else { const r = await engine.run({ fen, go: 'depth 13', multi: 2, valid: () => reviewing === job }); if (!r || reviewing !== job) return; ev.push({ ...r.lines[0], second: r.lines[1] ? cpOf(r.lines[1]) : null }) }
+      else { const r = await engine.run({ fen, go: 'depth 13', multi: 2, clear: true, valid: () => reviewing === job }); if (!r || reviewing !== job) return; ev.push({ ...r.lines[0], second: r.lines[1] ? cpOf(r.lines[1]) : null }) }
       if (reviewing !== job) return; $('prog').value = (i + 1) / (moves.length + 1);
     }
   } catch { reviewing = 0; $('prog').hidden = true; $('status').textContent = 'Auswertung fehlgeschlagen. Versuch es noch einmal.'; return }
@@ -342,7 +344,7 @@ async function review() {
     if (loss >= 10 && side === c.you) { const fen = i ? moves[i - 1].fen : c.start, id = 'p' + hash(fen + m.uci); if (!puzzles.some(p => p.id === id)) put('puzzles', { id, fen, best: ev[i].pv[0], pv: ev[i].pv.slice(0, 8), played: m.san, at: Date.now(), ok: 0 }) }
   });
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-  c.review = { v: 2, pvs: ev.map(e => e.pv.slice(0, 8)), win: cp.map(win), marks, best: ev.map(e => e.pv[0]), acc: { w: avg(acc.w), b: avg(acc.b) } };
+  c.review = { v: 2, pvs: ev.map(e => e.pv.slice(0, 8)), mates: ev.map(e => e.mate || 0), win: cp.map(win), marks, best: ev.map(e => e.pv[0]), acc: { w: avg(acc.w), b: avg(acc.b) } };
   const g = games.find(x => x.id === c.gid); if (g) put('games', { ...g, acc: c.review.acc });
   reviewing = 0; $('prog').hidden = true; refresh();
 }
@@ -363,15 +365,15 @@ function nextPuzzle(own) {
   S.train = { ...ctx(p.fen), flip: p.fen.split(' ')[1] === 'b' }; chat = []; drawChat(); refresh();
 }
 async function checkPuzzle(uci) {
-  const p = puzzle, c = S.train, s = p.fen.split(' ')[1] === 'w' ? 1 : -1; push(c, uci); pState = 'check'; refresh(); let good = c.moves[0].uci === p.best || mk(fenAt(c)).isCheckmate();
-  if (!good) try { const e = ended(fenAt(c)), a = await engine.run({ fen: p.fen, go: 'depth 13' }), b = e ? { lines: [e] } : await engine.run({ fen: fenAt(c), go: 'depth 13' }); const A = cpOf(a.lines[0]) * s, B = cpOf(b.lines[0]) * s; good = win(A) - win(B) < 4 && !(a.lines[0].mate * s > 0 && !(b.lines[0].mate * s > 0)) } catch {}
+  const p = puzzle, c = S.train, s = p.fen.split(' ')[1] === 'w' ? 1 : -1; push(c, uci); pState = 'check'; refresh(); let why = '', good = c.moves[0].uci === p.best || mk(fenAt(c)).isCheckmate();
+  if (!good) try { const e = ended(fenAt(c)), a = await engine.run({ fen: p.fen, go: 'depth 13' }), b = e ? { lines: [e] } : await engine.run({ fen: fenAt(c), go: 'depth 13' }); const A = cpOf(a.lines[0]) * s, B = cpOf(b.lines[0]) * s; good = win(A) - win(B) < 4 && !(a.lines[0].mate * s > 0 && !(b.lines[0].mate * s > 0)); if (!good) { const x = explain({ fen: p.fen, uci: c.moves[0].uci, a: a.lines[0], b: b.lines[0], kind: 'mist' }); why = x.bad; if (x.reply) arrows = [[x.reply, '#d3323f']] } } catch {}
   if (puzzle !== p || pState !== 'check') return;
-  pState = good ? 'ok' : 'no'; const ok = good ? p.ok + 1 : 0;
+  pWhy = why; if (good) arrows = []; pState = good ? 'ok' : 'no'; const ok = good ? p.ok + 1 : 0;
   if (p.tmp) p.ok = ok; else if (p.starter) { const st = ls.get('st', {}); st[p.id] = ok; ls.set('st', st) } else put('puzzles', { ...p, ok });
   refresh();
 }
 $('nextP').onclick = nextPuzzle;
-$('show').onclick = () => { if (pState === 'no') { S.train.moves = []; S.train.ply = 0; pState = 'ask'; return refresh() } pState = 'shown'; S.train.moves = []; S.train.ply = 0; arrows = [[puzzle.best, '#0b6b7c']]; refresh() };
+$('show').onclick = () => { if (pState === 'no') { S.train.moves = []; S.train.ply = 0; pState = 'ask'; arrows = []; return refresh() } pState = 'shown'; S.train.moves = []; S.train.ply = 0; arrows = [[puzzle.best, '#0b6b7c']]; refresh() };
 
 /* ---------- Lessons ---------- */
 const ALL = COURSE.flatMap(s => s.l), isDone = id => progress.some(p => p.id === id), markDone = id => { if (!isDone(id)) put('progress', { id, at: Date.now() }); drawCourse() };
@@ -438,11 +440,22 @@ function status() {
   if (c.review && c.ply) { const i = c.ply - 1, k = c.review.marks[i], f = fenAt(c, i), b = c.review.best[i]; return `${de(c.moves[i].san)} ist ${KL[k].t}.` + (BAD.includes(k) ? ` Besser war ${de(mk(f).move(b).san)}.` : '') }
   return g.isCheckmate() ? 'Matt' : g.isDraw() ? 'Remis' : (g.turn() === 'w' ? 'Weiss' : 'Schwarz') + ' am Zug';
 }
+// Reason for the current move, with the change in winning chances and how play continues
+function drawWhy() {
+  const c = view(), W = $('why'); let h = '';
+  if (S.mode === 'train' && pState === 'no' && pWhy) h = `<p>${esc(pWhy)}</p>`;
+  if (S.mode === 'ana' && !reviewing && c.review && c.ply) {
+    const i = c.ply - 1, R = c.review, k = R.marks[i], fen = fenAt(c, i), white = fen.split(' ')[1] === 'w', x = explain({ fen, uci: c.moves[i].uci, a: { pv: R.pvs[i], mate: R.mates?.[i] }, b: { pv: R.pvs[i + 1], mate: R.mates?.[i + 1] }, kind: k, retake: i > 0 && c.moves[i - 1].cap }), pc = v => Math.round(white ? v : 100 - v);
+    h = [x.bad, x.missed, x.good].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('');
+    if (BAD.includes(k)) h += `<p class="soft">Gewinnchance von ${white ? 'Weiss' : 'Schwarz'}: ${pc(R.win[i])} % → ${pc(R.win[i + 1])} %</p><p class="soft"><b style="color:var(--ink)">Grün</b> war besser: ${esc(sanLine(fen, R.pvs[i], 5))}${R.pvs[i + 1][0] ? `<br><b style="color:var(--ink)">Rot</b> ist die starke Antwort: ${esc(sanLine(c.moves[i].fen, R.pvs[i + 1], 5))}` : ''}</p>`;
+  }
+  W.innerHTML = h; W.hidden = !h;
+}
 function drawGames() {
   $('gl').innerHTML = games.length ? games.slice().sort((a, b) => b.at - a.at).map(g => `<div class="item" data-id="${esc(g.id)}"><div><strong>${esc(g.white)} – ${esc(g.black)}</strong><br><span class="soft">${new Date(g.at).toLocaleDateString('de-CH')} · ${esc(g.res)} · ${Math.ceil(g.moves.length / 2)} Züge${g.acc?.[g.you] != null ? ' · Genauigkeit ' + Math.round(g.acc[g.you]) + ' %' : ''}</span></div><div class="row"><button data-a="open">Analysieren</button><button data-a="del">Löschen</button></div></div>`).join('') : '<p class="soft">Noch keine Partien. Beendete und geladene Partien erscheinen hier.</p>';
 }
 function refresh() {
-  const m = S.mode, c = view(); drawBoard(); drawWho(); drawMoves(); $('status').textContent = status();
+  const m = S.mode, c = view(); drawBoard(); drawWho(); drawMoves(); $('status').textContent = status(); drawWhy();
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
   const show = (id, on) => $(id).hidden = !on, ana = m === 'ana';
   show('new', m === 'play'); show('load', ana || m === 'list'); show('games', m === 'list'); show('coach', m !== 'list' && !(m === 'learn' && (!lesson || lesson.stars))); show('course', m === 'learn'); show('lesson', m === 'learn' && lesson); show('key', ana && c.review); show('retry', ana && c.review && c.ply && BAD.includes(c.review.marks[c.ply - 1])); $('pen').setAttribute('aria-pressed', pen); $('draw').hidden = !pen;
