@@ -9,7 +9,7 @@ const load = fen => new Chess(fen, { skipValidation: true });
 const flip = c => c === 'w' ? 'b' : 'w';
 const balance = (g, side) => g.board().flat().reduce((t, p) => p && p.type !== 'k' ? t + (p.color === side ? 1 : -1) * VAL[p.type] : t, 0);
 // Material change for one side once the captures at the start of a line have settled
-function net(fen, line, side) {
+export function net(fen, line, side) {
   const g = load(fen), start = balance(g, side), ms = []; for (const u of line) { try { ms.push([g.move(u), balance(g, side)]) } catch { break } }
   let v = 0; for (let i = 0; i < ms.length && i < 7; i++) if (!ms[i + 1]?.[0].captured) v = ms[i][1] - start;
   return v;

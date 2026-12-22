@@ -6,7 +6,7 @@ Eine private Schach-App im Browser: spielen, auswerten, lernen. Ohne Build-Schri
 - **Pfeile:** rechte Maustaste ziehen (Umschalt grün, Alt blau, Ctrl rot) oder am Handy den Knopf „Pfeile“ nutzen
 - **Auswertung:** jeder Zug von brillant bis Patzer, Genauigkeit, Verlauf, Schlüsselmomente und eine Begründung, warum ein Zug gut oder schlecht war
 - **Durchgang:** die Partie Zug für Zug mit Erklärung und bestem Zug, in Claude von Claude geschrieben, sonst aus eingebauten Regeln
-- **Training:** eigene Fehler als Aufgaben
+- **Training:** Übungspartie mit Patzer-Warnung, Chancen-Hinweisen und Plan-Hilfe, dazu eigene Fehler als Aufgaben
 - **Lernen:** 28 Lektionen von den Figuren bis zum Endspiel
 - **Einstellungen:** Bretter, Figuren, Farbschema und Spielverhalten
 
@@ -32,6 +32,7 @@ Dann <http://localhost:8000> öffnen. Direkt per Doppelklick auf `index.html` ge
 | `app.js` | Brett, Spiel, Analyse, Training, Einstellungen |
 | `review.js` | Einstufung der Züge |
 | `explain.js` | Begründungen zu den Zügen, ohne KI |
+| `plan.js` | Aufbau-Liste und Pläne für die Übungspartie |
 | `lessons.js` | Lektionen |
 | `sw.js`, `manifest.json` | Installation und Offline-Betrieb |
 | `engine.js` | Stockfish.js 19 lite (WebAssembly eingebettet), `engine-asm.js` als Ersatz |
