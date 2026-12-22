@@ -3,11 +3,13 @@ import { KL, BAD, KEY, classify } from './review.js';
 import { explain, idea, net } from './explain.js';
 import { setup, plan, nudge } from './plan.js';
 import { COURSE } from './lessons.js';
+import { mountBar } from './pm-setup.js';
+import { mountKonto, redraw } from './konto.js';
 const mk = fen => new Chess(fen, { skipValidation: true }); // lessons use boards without kings
 const $ = id => document.getElementById(id);
 const START = new Chess().fen();
 const NS = 'http://www.w3.org/2000/svg';
-const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem('rochade.' + k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem('rochade.' + k, JSON.stringify(v)) } catch {} } };
+const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem('rochade.' + k)) ?? d } catch { return d } }, set(k, v) { if (!ls.off) try { localStorage.setItem('rochade.' + k, JSON.stringify(v)) } catch {} } };
 
 /* ---------- Settings ---------- */
 const set = { board: 'terra', pc: 'rochade', ui: 'petrol', coords: true, dots: true, anim: true, sound: false, bar: true, pre: true, queen: false, num: true, ai: true, keys: false, tsub: 'game', twarn: true, tchance: true, think: 'normal', ...ls.get('set', {}) };
@@ -123,22 +125,52 @@ let db = null;
 const lists = { games: () => games, puzzles: () => puzzles, progress: () => progress };
 const keep = k => ls.set(k, lists[k]());
 const clean = o => { const { s, ...r } = o; return JSON.parse(JSON.stringify(r)) };
+const kept = {}; // many confirmations at once cause one write
+const keepSoon = k => { kept[k] ??= setTimeout(() => { kept[k] = 0; keep(k); redraw() }, 150) };
+async function send(k, o) { if (db) try { await db.doc(k + '/' + o.id).set(clean(o)); o.s = 1; keepSoon(k) } catch {} }
 async function put(k, o) {
   const L = lists[k](), i = L.findIndex(x => x.id === o.id); o.s = 0; if (i < 0) L.push(o); else L[i] = o; keep(k);
-  if (db) try { await db.doc(k + '/' + o.id).set(clean(o)); o.s = 1; keep(k) } catch {}
+  if (gone.includes(k + '/' + o.id)) setGone(gone.filter(p => p !== k + '/' + o.id));
+  await send(k, o);
 }
-async function drop(k, id) { const L = lists[k](), i = L.findIndex(x => x.id === id); if (i >= 0) L.splice(i, 1); keep(k); if (db) try { await db.doc(k + '/' + id).delete() } catch {} }
+// Deletions wait here until the account has confirmed them
+let gone = ls.get('gone', []); const setGone = L => { gone = L; ls.set('gone', L) };
+async function wipe(p) { if (db) try { await db.doc(p).delete(); setGone(gone.filter(x => x !== p)) } catch {} }
+async function drop(k, id) { const L = lists[k](), i = L.findIndex(x => x.id === id), p = k + '/' + id; if (i >= 0) L.splice(i, 1); keep(k); if (owner) setGone([...gone.filter(x => x !== p), p]); await wipe(p) }
 async function sync() {
-  db = await window.claude?.use?.('db').catch(() => null) ?? null; if (!db) return;
-  for (const k of ['games', 'puzzles', 'progress']) try {
-    const snap = await db.collection(k).get(); if (snap.metadata?.fromCache) continue;
-    const L = lists[k](), remote = new Map(snap.docs.map(d => [d.id, d.data()]));
+  if (window.claude) db = await window.claude.use?.('db').catch(() => null) ?? null;
+  const from = db; let ok = true; if (!from) return false;
+  try { await from.ping?.() } catch { return false }
+  for (const p of gone.slice()) await wipe(p);
+  for (const k of Object.keys(lists)) try {
+    const snap = await from.collection(k).get(); if (db !== from) return false; if (snap.metadata?.fromCache) continue;
+    const L = lists[k](), remote = new Map(snap.docs.filter(d => !gone.includes(k + '/' + d.id)).map(d => [d.id, d.data()])), at = new Map(L.map((x, i) => [x.id, i])), add = [];
+    for (const [id, d] of remote) { const i = at.get(id); if (i == null) add.push({ ...d, id, s: 1 }); else if (L[i].s) L[i] = { ...d, id, s: 1 } }
     for (let i = L.length - 1; i >= 0; i--) if (L[i].s && !remote.has(L[i].id)) L.splice(i, 1);
-    for (const [id, d] of remote) { const i = L.findIndex(x => x.id === id); if (i < 0) L.push({ ...d, id, s: 1 }); else if (L[i].s) L[i] = { ...d, id, s: 1 } }
-    for (const o of L.filter(o => !o.s)) await put(k, o);
-    keep(k);
-  } catch {}
-  drawGames(); drawCourse();
+    L.push(...add); const open = L.filter(o => !o.s); keep(k);
+    if (from.cloud) await Promise.all(open.map(o => send(k, o))); else for (const o of open) await send(k, o);
+    if (open.some(o => !o.s)) ok = false;
+  } catch { ok = false }
+  drawGames(); drawCourse(); return ok;
+}
+
+/* ---------- Account: whose data is on this device ---------- */
+// owner = account the local lists belong to, null = nobody signed in. Entries without s are not in the account yet.
+let owner = ls.get('owner', null);
+const pending = () => gone.length + Object.keys(lists).reduce((n, k) => n + lists[k]().filter(o => !o.s).length, 0);
+// Clears this device. What the account has not confirmed yet is set aside and returns with the next sign-in of the same person.
+function leave(next = null) {
+  if (pending()) { const k = 'rest.' + owner, r = ls.get(k, { gone: [] }); for (const n of Object.keys(lists)) { const mine = lists[n]().filter(o => !o.s); r[n] = [...(r[n] || []).filter(o => !mine.some(m => m.id === o.id)), ...mine] } r.gone = [...new Set([...r.gone, ...gone])]; ls.set(k, r) }
+  for (const k of [...Object.keys(lists), 'gone', 'state', 'st', 'ccu', 'owner']) localStorage.removeItem('rochade.' + k);
+  if (next) ls.set('owner', next);
+  db = null; ls.off = true; location.reload();
+}
+// Returns false when the page reloads because the device held someone else's data
+function enter(uid, remote) {
+  if (owner && owner !== uid) { leave(uid); return false }
+  const r = ls.get('rest.' + uid, null); owner = uid; ls.set('owner', uid);
+  if (r) { for (const k of Object.keys(lists)) { const L = lists[k](); for (const o of r[k] || []) { const i = L.findIndex(x => x.id === o.id); if (i < 0) L.push(o); else L[i] = o } keep(k) } setGone([...new Set([...gone, ...r.gone])]); localStorage.removeItem('rochade.rest.' + uid) }
+  db = remote; return true;
 }
 
 /* ---------- Board ---------- */
@@ -654,7 +686,7 @@ $('gear').onclick = () => { drawSet(); $('set').showModal() }; $('setx').onclick
 $('tg').onchange = e => setTo(e.target.dataset.k, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
 const flash = (b, t) => { const o = b.dataset.o ??= b.textContent; b.textContent = t; setTimeout(() => b.textContent = o, 2000) };
 $('bx').onclick = async e => { const b = e.currentTarget, t = JSON.stringify({ rochade: 1, games: games.map(clean), puzzles: puzzles.map(clean), progress: progress.map(clean) }); $('bk').value = t; try { await navigator.clipboard.writeText(t); flash(b, 'Kopiert') } catch { $('bk').select(); flash(b, 'Bitte markierten Text kopieren') } };
-$('bi').onclick = async e => { const b = e.currentTarget; try { const d = JSON.parse($('bk').value); if (!d.rochade) throw 0; let n = 0; for (const k of Object.keys(lists)) for (const o of d[k] || []) if (/^[\w-]{1,40}$/.test(o.id) && !lists[k]().some(x => x.id === o.id)) { if (k === 'games') { const g = mk(o.start); o.moves.forEach(u => g.move(u)) } if (k === 'puzzles') new Chess(o.fen).move(o.best); await put(k, o); n++ } drawGames(); drawCourse(); flash(b, n + ' Einträge übernommen') } catch { flash(b, 'Keine gültige Sicherung') } };
+$('bi').onclick = async e => { const b = e.currentTarget; try { const d = JSON.parse($('bk').value); if (!d.rochade) throw 0; let n = 0; for (const k of Object.keys(lists)) for (const o of d[k] || []) if (/^[\w-]{1,40}$/.test(o.id) && !lists[k]().some(x => x.id === o.id)) { if (k === 'games') { const g = mk(o.start); o.moves.forEach(u => g.move(u)) } if (k === 'puzzles') new Chess(o.fen).move(o.best); const sent = put(k, o); if (!db?.cloud) await sent; n++ } drawGames(); drawCourse(); flash(b, n + ' Einträge übernommen') } catch { flash(b, 'Keine gültige Sicherung') } };
 $('copy').onclick = async e => { const b = e.currentTarget, c = S.ana, g = replay(c); if (c.names) { g.setHeader('White', c.names.w); g.setHeader('Black', c.names.b) } if (c.res) g.setHeader('Result', c.res); try { await navigator.clipboard.writeText(g.pgn()); b.textContent = 'Kopiert' } catch { $('pgn').value = g.pgn(); b.textContent = 'Steht unten im Feld' } setTimeout(() => b.textContent = 'PGN kopieren', 2000) };
 function openGame(g, rev) {
   cancelReview(); const c = S.ana = { ...ctx(g.start), you: g.you, gid: g.id, names: { w: g.white, b: g.black }, res: g.res, flip: g.you === 'b' }, b = new Chess(g.start); c.moves = g.moves.map(u => toMove(b, u)); c.ply = rev ? c.moves.length : 0;
@@ -728,7 +760,9 @@ function start(d) {
   const s = d?.play ? d : ls.get('state'), n = ls.get('new', ['2', 'w', '0']); [$('level').value, $('color').value, $('tc').value] = n;
   if (s?.play?.id) { S.play = s.play; S.ana = { ...S.ana, ...s.ana }; if (S.ana.review && (S.ana.review.v !== 2 || !S.ana.review.mates)) S.ana.review = null; S.mode = ['play', 'ana', 'train', 'learn', 'list'].includes(s.mode) ? s.mode : 'play'; if (s.tg?.id) { S.tg = s.tg; if (S.tg.ask) { S.tg.moves.pop(); S.tg.ply = S.tg.moves.length; S.tg.ask = null } setTimeout(tTurn, 800) } tLast = Date.now(); if (!S.play.over && fenAt(S.play, S.play.moves.length).split(' ')[1] !== S.play.color) reply(); setMode(S.mode) }
   else newGame(+n[0], n[1], n[2]);
-  drawChat(); sync();
+  drawChat();
+  mountBar({ sound: { get: () => set.sound, set: on => setTo('sound', on) }, settings: $('gear').onclick });
+  if (window.claude) sync(); else mountKonto({ owner: () => owner, enter, leave: () => leave(), sync, pending });
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => JSON.parse(JSON.stringify({ play: S.play, tg: S.tg, ana: { ...S.ana, main: undefined }, mode: S.mode })));
 hot?.ready ? hot.ready(start) : start(hot?.data);

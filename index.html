@@ -3,8 +3,12 @@
 <meta name="claude:search" content="Private Schach-App auf Deutsch: gegen den Computer in acht Stufen spielen, Premoves und Pfeile setzen, Partien Zug für Zug von brillant bis Patzer auswerten, in 28 Lektionen lernen, eigene Fehler üben und einen KI-Coach fragen. Brett, Figuren und Farben sind einstellbar. Schachtrainer, Analysebrett, Schachcomputer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#082a32"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="Rochade">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Young+Serif&display=swap">
 <style>
+@font-face{font-family:Figtree;font-weight:300 900;font-display:swap;src:url(fonts/figtree-latin-ext-wght-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Figtree;font-weight:300 900;font-display:swap;src:url(fonts/figtree-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Young Serif";font-display:swap;src:url(fonts/young-serif-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:"Young Serif";font-display:swap;src:url(fonts/young-serif-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"JetBrains Mono";font-weight:100 800;font-display:swap;src:url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2")}
 :root{color-scheme:dark;--bg:#0d3b45;--deep:#082a32;--line:#2b616c;--ink:#fdf6ec;--soft:#b9d3d6;--hell:#f4e3d3;--dunkel:#d9775a;--gelb:#ffd166;--rot:#ff8a75;--on:#2a1d00}
 [data-ui=nacht]{--bg:#26272b;--deep:#18191c;--line:#4b4d55;--ink:#f5f5f5;--soft:#bcbfc7;--gelb:#ff9f6b;--on:#2b1004}
 [data-ui=beere]{--bg:#4a1734;--deep:#330d23;--line:#7d3a5f;--ink:#fff1f6;--soft:#e3b6cb;--gelb:#ffb3c7;--on:#3a0a20}
@@ -21,12 +25,13 @@ select,input,textarea{width:100%}label{display:grid;gap:4px;font-size:14px;color
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
+#pmTop{background:var(--deep);padding:6px max(16px,3vw) 0}#acct{margin-left:auto;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:12px max(16px,3vw);background:var(--deep)}
 h1{font-size:28px}nav{display:flex;flex-wrap:wrap;gap:2px}
 nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 11px}
-#gear{margin-left:auto}nav [aria-pressed=true]{border-color:var(--gelb);color:var(--gelb)}
+#acct[hidden]+#gear{margin-left:auto}nav [aria-pressed=true]{border-color:var(--gelb);color:var(--gelb)}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,400px);gap:24px;max-width:1240px;margin:auto;padding:18px max(16px,3vw) 32px;align-items:start}
-#left{width:100%;max-width:max(300px,calc(100dvh - 190px));margin-inline:auto}
+#left{width:100%;max-width:max(300px,calc(100dvh - 236px));margin-inline:auto}
 .who{display:flex;justify-content:space-between;align-items:center;min-height:36px;gap:10px;font-weight:600}
 .who small{color:var(--soft);font-weight:400;margin-left:8px}.who time{font-size:20px;font-variant-numeric:tabular-nums;background:var(--deep);padding:2px 10px;border-radius:6px}
 #wrap{display:flex;gap:8px}
@@ -49,7 +54,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,400px);gap:24
 #nav svg{display:none}
 @media(max-width:660px){#nav{position:fixed;inset:auto 0 0;z-index:20;background:var(--deep);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}#nav button{font-size:13px;padding:6px 0 8px;display:grid;justify-items:center;gap:1px;border:0}#nav svg{display:block;position:static;width:24px;height:24px;fill:currentColor;stroke:none}#nav .in{display:none}body{padding-bottom:66px}header{justify-content:space-between;padding-block:6px}main{grid-template-columns:minmax(0,1fr);gap:18px}#left{max-width:none}}
 </style>
-<header><h1>Rochade</h1><nav id="nav" aria-label="Bereiche"><button data-m="play" aria-pressed="true">Spielen</button><button data-m="ana" aria-pressed="false">Analyse</button><button data-m="train" aria-pressed="false">Training</button><button data-m="learn" aria-pressed="false">Lernen</button><button data-m="list" aria-pressed="false">Partien</button></nav><button id="gear">Einstellungen</button></header>
+<div id="pmTop"></div>
+<header><h1>Rochade</h1><nav id="nav" aria-label="Bereiche"><button data-m="play" aria-pressed="true">Spielen</button><button data-m="ana" aria-pressed="false">Analyse</button><button data-m="train" aria-pressed="false">Training</button><button data-m="learn" aria-pressed="false">Lernen</button><button data-m="list" aria-pressed="false">Partien</button></nav><button id="acct" hidden>Anmelden</button><button id="gear">Einstellungen</button></header>
 <main>
 <div id="left">
  <div class="who"><span id="topN"></span><time id="topT" hidden></time></div>
@@ -111,6 +117,21 @@ dialog h3{font-size:16px;margin:18px 0 8px}.pick{display:grid;grid-template-colu
 <h3>Brett</h3><div class="pick" id="pb"></div><h3>Figuren</h3><div class="pick" id="pp"></div><h3>Farbschema</h3><div class="pick" id="pu"></div>
 <h3>Spiel</h3><div class="tog" id="tg"></div>
 <h3 id="insth" hidden>App</h3><button id="inst" hidden>Auf diesem Gerät installieren</button>
-<h3>Datensicherung</h3><p class="soft">Damit nimmst du Partien, Aufgaben und Lernstand auf ein anderes Gerät mit.</p><label style="margin:8px 0">Sicherung<textarea id="bk" rows="2"></textarea></label><div class="row"><button id="bx">Sicherung kopieren</button><button id="bi">Sicherung einlesen</button></div></dialog>
+<h3>Datensicherung</h3><p class="soft">Damit nimmst du Partien, Aufgaben und Lernstand ohne Konto auf ein anderes Gerät mit.</p><label style="margin:8px 0">Sicherung<textarea id="bk" rows="2"></textarea></label><div class="row"><button id="bx">Sicherung kopieren</button><button id="bi">Sicherung einlesen</button></div></dialog>
+<style>
+#acc .form2{display:grid;gap:12px;margin-top:14px}#acc .seg button{flex:1}#acc .seg [aria-pressed=true]{border-color:var(--gelb);color:var(--gelb)}#aMsg:empty,#aMail:empty{display:none}#aMsg.bad{color:var(--rot)}#aName{font-size:20px;font-weight:700;overflow-wrap:anywhere}#acc{width:min(440px,calc(100vw - 24px))}
+</style>
+<dialog id="acc" aria-labelledby="acch"><div class="row" style="justify-content:space-between;align-items:center"><h2 id="acch">peppigminze-Konto</h2><button id="accx">Fertig</button></div>
+<form id="aForm" class="form2"><p class="soft">Damit hast du Partien, Aufgaben und Lernstand auf jedem Gerät. Was du hier schon gespielt hast, kommt in dein Konto.</p>
+<div class="row seg"><button type="button" id="aIn" aria-pressed="true">Anmelden</button><button type="button" id="aUp" aria-pressed="false">Neues Konto</button></div>
+<label id="aHandleL" hidden>Benutzername<input id="aHandle" minlength="3" maxlength="24" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="3 bis 24 Zeichen, a–z und 0–9"></label>
+<label>E-Mail<input id="aEmail" type="email" autocomplete="email" required></label>
+<label>Passwort<input id="aPw" type="password" minlength="6" required></label>
+<button class="main" id="aGo">Anmelden</button><button type="button" id="aForgot">Passwort vergessen</button></form>
+<div id="aUser" class="form2" hidden><div><p id="aName"></p><p id="aMail" class="soft"></p></div><p id="aState" role="status"></p>
+<div class="row"><button id="aSync">Jetzt abgleichen</button><button id="aOut">Abmelden</button></div>
+<p class="soft">Beim Abmelden verschwinden deine Partien von diesem Gerät. Im Konto bleiben sie gespeichert.</p></div>
+<p id="aMsg" role="alert" style="margin-top:12px"></p></dialog>
+<script src="pm-kit.js"></script><script src="pm-cloud.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>

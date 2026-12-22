@@ -1,6 +1,6 @@
 # Rochade
 
-Eine private Schach-App im Browser: spielen, auswerten, lernen. Ohne Build-Schritt, ohne Server, offline nutzbar.
+Eine private Schach-App im Browser: spielen, auswerten, lernen. Ohne Build-Schritt, offline nutzbar, auf Wunsch mit peppigminze-Konto.
 
 - **Spielen:** acht Gegner, Uhr, Tipps, mehrere Premoves hintereinander
 - **Pfeile:** rechte Maustaste ziehen (Umschalt grün, Alt blau, Ctrl rot) oder am Handy den Knopf „Pfeile“ nutzen
@@ -9,11 +9,12 @@ Eine private Schach-App im Browser: spielen, auswerten, lernen. Ohne Build-Schri
 - **Training:** Übungspartie mit Patzer-Warnung, Chancen-Hinweisen und Plan-Hilfe, dazu eigene Fehler als Aufgaben
 - **Lernen:** 28 Lektionen von den Figuren bis zum Endspiel
 - **Einstellungen:** Bretter, Figuren, Farbschema und Spielverhalten
+- **Konto:** mit dem peppigminze-Konto sind Partien, Aufgaben und Lernstand auf jedem Gerät
 
 ## Online stellen und installieren
 
 1. Auf GitHub **Settings → Pages** öffnen, bei „Source“ **Deploy from a branch** und dann `main` mit `/ (root)` wählen.
-2. Nach ein bis zwei Minuten läuft die App unter <https://peppigminze.github.io/chess/>.
+2. Nach ein bis zwei Minuten läuft die App unter <https://peppigminze.github.io/rochade/>.
 3. Android: in Chrome im Menü „App installieren“. iPhone: in Safari teilen und „Zum Home-Bildschirm“.
 
 ## Lokal starten
@@ -34,11 +35,15 @@ Dann <http://localhost:8000> öffnen. Direkt per Doppelklick auf `index.html` ge
 | `explain.js` | Begründungen zu den Zügen, ohne KI |
 | `plan.js` | Aufbau-Liste und Pläne für die Übungspartie |
 | `lessons.js` | Lektionen |
+| `konto.js` | Anmelden, Abmelden und Status des Abgleichs (die Datenlogik steht in `app.js`) |
+| `pm-setup.js` | peppigminze-Leiste und Anleitung |
+| `pm-kit.js`, `pm-cloud.js` | gemeinsame peppigminze-Bausteine, nie hier ändern |
+| `fonts/` | Figtree, Young Serif und JetBrains Mono, selbst gehostet (SIL OFL) |
 | `sw.js`, `manifest.json` | Installation und Offline-Betrieb |
 | `engine.js` | Stockfish.js 19 lite (WebAssembly eingebettet), `engine-asm.js` als Ersatz |
 | `chess.js` | Schachregeln |
 
-Daten liegen nur im Browser. Über „Datensicherung“ in den Einstellungen kommen sie auf ein anderes Gerät.
+Ohne Konto liegen die Daten nur im Browser. Mit Konto liegen sie zusätzlich in Firebase unter `apps/rochade/users/{uid}/`. Ohne Konto kommen sie über „Datensicherung“ in den Einstellungen auf ein anderes Gerät.
 
 ## Lizenz
 
