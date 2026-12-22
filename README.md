@@ -5,6 +5,7 @@ Eine private Schach-App im Browser: spielen, auswerten, lernen. Ohne Build-Schri
 - **Spielen:** acht Gegner, Uhr, Tipps, mehrere Premoves hintereinander
 - **Pfeile:** rechte Maustaste ziehen (Umschalt grün, Alt blau, Ctrl rot) oder am Handy den Knopf „Pfeile“ nutzen
 - **Auswertung:** jeder Zug von brillant bis Patzer, Genauigkeit, Verlauf, Schlüsselmomente und eine Begründung, warum ein Zug gut oder schlecht war
+- **Durchgang:** die Partie Zug für Zug mit Erklärung und bestem Zug, in Claude von Claude geschrieben, sonst aus eingebauten Regeln
 - **Training:** eigene Fehler als Aufgaben
 - **Lernen:** 28 Lektionen von den Figuren bis zum Endspiel
 - **Einstellungen:** Bretter, Figuren, Farbschema und Spielverhalten

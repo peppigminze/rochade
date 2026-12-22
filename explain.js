@@ -71,3 +71,26 @@ export function explain({ fen, uci, a, b, kind, retake }) {
   else if (m.isKingsideCastle() || m.isQueensideCastle()) out.good = 'Der König steht sicher, und der Turm kommt ins Spiel.';
   return out;
 }
+
+// What a sound move is for, when nothing tactical happens. At most two short sentences.
+export function idea({ fen, uci, retake }) {
+  const g = load(fen), side = g.turn(), opp = flip(side), was = g.inCheck(), home = side === 'w' ? '1' : '8', m = g.move(uci), out = [];
+  const safe = see(g, m.to) === 0, name = AKK[m.piece];
+  if (m.isKingsideCastle() || m.isQueensideCastle()) return 'Der König steht sicher, und der Turm kommt ins Spiel.';
+  if (m.promotion) out.push(`Der Bauer wird umgewandelt: Auf ${m.to} steht jetzt ${NOM[m.promotion]}.`);
+  else if (m.captured && retake) out.push(`Schlägt auf ${m.to} zurück.`);
+  else if (m.captured) out.push(`Schlägt ${AKK[m.captured]} auf ${m.to}.`);
+  if (was) out.push('Wehrt das Schach ab.');
+  if (g.inCheck()) out.push('Gibt Schach, der Gegner muss reagieren.');
+  if (!was && !m.captured && m.piece !== 'p' && m.piece !== 'k') { const f = fen.split(' '); f[1] = opp; f[3] = '-'; const h = load(f.join(' ')); if (!g.inCheck() && see(h, m.from) >= 1 && safe) out.push(`Bringt ${name} aus dem Angriff.`) }
+  if (safe && !g.inCheck()) { // what the moved piece could win next if the opponent did nothing
+    const f = g.fen().split(' '); f[1] = side; f[3] = '-'; const h = load(f.join(' '));
+    const t = h.board().flat().filter(x => x?.color === opp && x.type !== 'k' && h.attackers(x.square, side).includes(m.to)).map(x => ({ x, v: see(h, x.square) })).filter(o => o.v >= 1).sort((a, b) => b.v - a.v)[0];
+    if (t) out.push(`Bedroht ${AKK[t.x.type]} auf ${t.x.square}.`);
+  }
+  if ('nb'.includes(m.piece) && m.from[1] === home && !m.captured) out.push(`Entwickelt ${name}.`);
+  if (m.piece === 'p' && /^[de][45]$/.test(m.to) && !m.captured) out.push('Besetzt das Zentrum.');
+  else if (m.piece === 'p' && g.moveNumber() <= 10 && /^[cf][45]$|^[cde][36]$/.test(m.to) && !m.captured) out.push('Stützt oder bekämpft das Zentrum.');
+  if (m.piece === 'r' && !m.captured && m.from[0] !== m.to[0] && !g.board().flat().some(x => x?.type === 'p' && x.square[0] === m.to[0])) out.push('Stellt den Turm auf eine offene Linie.');
+  return out.slice(0, 2).join(' ') || 'Ein ruhiger Zug, der die Stellung zusammenhält.';
+}

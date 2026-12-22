@@ -45,7 +45,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,400px);gap:24
 .pc text{font:700 46px Figtree,sans-serif;stroke:none;text-anchor:middle}.w text{fill:#2a1c1c}.b text{fill:#fffaf2}
 #arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
 #promo{position:absolute;inset:0;z-index:9;background:#082a32bb;display:flex;align-items:center;justify-content:center;gap:6px}#promo button{width:19%;aspect-ratio:1;padding:4px;background:var(--hell)}#promo svg{position:static;width:100%;height:100%}
-.steps{margin-top:16px}#pen[aria-pressed=true]{background:var(--gelb);color:var(--on)}#draw{align-items:center}#draw button{min-width:44px;padding:4px}#draw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-1px}.steps button{flex:1;padding:8px 4px;font-size:20px;line-height:1}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--ink)}.chk input{width:20px;height:20px;min-height:0;accent-color:var(--gelb)}.steps{margin-top:16px}#pen[aria-pressed=true]{background:var(--gelb);color:var(--on)}#draw{align-items:center}#draw button{min-width:44px;padding:4px}#draw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-1px}.steps button{flex:1;padding:8px 4px;font-size:20px;line-height:1}
 #nav svg{display:none}
 @media(max-width:660px){#nav{position:fixed;inset:auto 0 0;z-index:20;background:var(--deep);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}#nav button{font-size:13px;padding:6px 0 8px;display:grid;justify-items:center;gap:1px;border:0}#nav svg{display:block;position:static;width:24px;height:24px;fill:currentColor;stroke:none}#nav .in{display:none}body{padding-bottom:66px}header{justify-content:space-between;padding-block:6px}main{grid-template-columns:minmax(0,1fr);gap:18px}#left{max-width:none}}
 </style>
@@ -76,10 +76,12 @@ progress{width:100%;accent-color:var(--gelb)}
 footer{padding:20px max(16px,3vw);background:var(--deep);font-size:14px;color:var(--soft)}
 </style>
 <div id="side">
- <section><p id="status" role="status">Lädt …</p><div id="why" style="display:grid;gap:8px" aria-live="polite" hidden></div><p id="open" class="soft"></p>
+ <section><div id="walk" hidden><div class="row" style="justify-content:space-between;align-items:center"><strong id="wn"></strong><button id="endWalk">Beenden</button></div>
+   <div class="row" style="gap:4px 20px;margin-top:6px"><label class="chk"><input type="checkbox" id="wk">Nur Schlüsselmomente</label><label class="chk" id="wal"><input type="checkbox" id="wa">Claude erklärt</label></div></div>
+  <p id="status" role="status">Lädt …</p><div id="why" style="display:grid;gap:8px" aria-live="polite" hidden></div><p id="open" class="soft"></p>
   <div class="row" id="playBtns"><button id="hint">Tipp</button><button id="undo">Zurücknehmen</button><button id="resign">Aufgeben</button><button id="toAna" class="main" hidden>Partie auswerten</button></div>
   <div id="lines" hidden></div>
-  <div class="row" id="anaBtns" hidden><button id="review" class="main">Partie auswerten</button><button id="key">Nächster Schlüsselmoment</button><button id="retry">Besseren Zug suchen</button><button id="back" hidden>Zurück zur Partie</button><button id="live">Engine aus</button><button id="copy">PGN kopieren</button></div>
+  <div class="row" id="anaBtns" hidden><button id="goWalk" class="main">Zug für Zug durchgehen</button><button id="review">Partie auswerten</button><button id="key">Nächster Schlüsselmoment</button><button id="retry">Besseren Zug suchen</button><button id="back" hidden>Zurück zur Partie</button><button id="live">Engine aus</button><button id="copy">PGN kopieren</button></div>
   <div class="row" id="trainBtns" hidden><button id="show">Lösung zeigen</button><button id="nextP" class="main">Nächste Aufgabe</button></div>
   <div id="lesson" hidden><p id="lt"></p><div class="row" style="margin-top:12px"><button id="lh">Hinweis</button><button id="lr">Von vorne</button><button id="ln" class="main">Nächste Lektion</button></div></div>
   <progress id="prog" max="1" hidden aria-label="Auswertung"></progress>
