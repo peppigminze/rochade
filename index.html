@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Rochade Schach</title>
+<meta name="claude:search" content="Private Schach-App auf Deutsch: gegen den Computer in acht Stufen spielen, Premoves und Pfeile setzen, Partien Zug für Zug von brillant bis Patzer auswerten, in 28 Lektionen lernen, eigene Fehler üben und einen KI-Coach fragen. Brett, Figuren und Farben sind einstellbar. Schachtrainer, Analysebrett, Schachcomputer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#082a32"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="Rochade">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Young+Serif&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d3b45;--deep:#082a32;--line:#2b616c;--ink:#fdf6ec;--soft:#b9d3d6;--hell:#f4e3d3;--dunkel:#d9775a;--gelb:#ffd166;--rot:#ff8a75;--on:#2a1d00}
+[data-ui=nacht]{--bg:#26272b;--deep:#18191c;--line:#4b4d55;--ink:#f5f5f5;--soft:#bcbfc7;--gelb:#ff9f6b;--on:#2b1004}
+[data-ui=beere]{--bg:#4a1734;--deep:#330d23;--line:#7d3a5f;--ink:#fff1f6;--soft:#e3b6cb;--gelb:#ffb3c7;--on:#3a0a20}
+[data-ui=hell]{color-scheme:light;--bg:#ffffff;--deep:#f0f1f3;--line:#b9bec7;--ink:#17191d;--soft:#555b66;--gelb:#0b5f73;--on:#ffffff;--rot:#b3261e}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.1;margin:0}h2{font-size:22px}p{margin:0}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}button:hover{border-color:var(--gelb)}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--gelb);color:var(--on);border-color:var(--gelb)}
+select,input,textarea{width:100%}label{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}a{color:var(--gelb)}
+.row{display:flex;flex-wrap:wrap;gap:8px}.soft{color:var(--soft);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:12px max(16px,3vw);background:var(--deep)}
+h1{font-size:28px}nav{display:flex;flex-wrap:wrap;gap:2px}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 11px}
+#gear{margin-left:auto}nav [aria-pressed=true]{border-color:var(--gelb);color:var(--gelb)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,400px);gap:24px;max-width:1240px;margin:auto;padding:18px max(16px,3vw) 32px;align-items:start}
+#left{width:100%;max-width:max(300px,calc(100dvh - 190px));margin-inline:auto}
+.who{display:flex;justify-content:space-between;align-items:center;min-height:36px;gap:10px;font-weight:600}
+.who small{color:var(--soft);font-weight:400;margin-left:8px}.who time{font-size:20px;font-variant-numeric:tabular-nums;background:var(--deep);padding:2px 10px;border-radius:6px}
+#wrap{display:flex;gap:8px}
+#bar{width:18px;flex:none;background:#231a1d;border-radius:4px;overflow:hidden;position:relative}#bar i{position:absolute;inset:auto 0 0;height:50%;background:#fffaf2;transition:height .3s}#bar.flip i{inset:0 0 auto}
+#board{position:relative;flex:1;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px;overflow:hidden;box-shadow:0 14px 0 -4px var(--deep)}
+.sq{position:absolute;width:12.5%;height:12.5%;background:var(--hell);color:var(--dunkel);filter:none;font-size:13px;font-weight:700;line-height:1}.sq.d{background:var(--dunkel);color:var(--hell)}
+.sq b{position:absolute;right:4px;bottom:3px}.sq u{position:absolute;left:4px;top:4px;text-decoration:none}
+.sq.last{background-image:linear-gradient(#ffd16699,#ffd16699)}.sq.sel{background-image:linear-gradient(#ffd166dd,#ffd166dd)}.sq.pre{background-image:linear-gradient(#d3323faa,#d3323faa)}.sq.check{background-image:radial-gradient(#e0182d 25%,#e0182d00 72%)}
+.sq.to::after{content:"";position:absolute;inset:35%;border-radius:50%;background:#0d3b4599}.sq.cap::after{inset:4%;background:none;border:5px solid #0d3b4599}
+.pc{position:absolute;width:12.5%;height:12.5%;cursor:grab;stroke-linejoin:round;stroke-linecap:round;stroke-width:4}.pc.drag{z-index:5;cursor:grabbing}
+.w{fill:#fffaf2;stroke:#2a1c1c}.b{fill:#33262b;stroke:#120c0e}.b .in{stroke:#f4e3d3}.w .in{stroke:#2a1c1c}.in{fill:none;stroke-width:3.5}
+.nocoord .sq :is(b,u){display:none}.nodots .to::after{display:none}
+.star{position:absolute;width:12.5%;height:12.5%;pointer-events:none}.mark{position:absolute;width:5.4%;height:5.4%;z-index:6;pointer-events:none;border:2px solid #fff;font-size:clamp(9px,1.5vw,15px);transform:translate(-62%,-28%)}.mark.low{transform:translate(-62%,4%)}
+[data-pc=flach] :is(.w,.b){stroke:none}[data-pc=flach] .w{fill:#fff;filter:drop-shadow(0 1px 1px #0009)}[data-pc=flach] .b{fill:#1b1b20}[data-pc=flach] .w .in{stroke:#8a8f99}[data-pc=flach] .b .in{stroke:#9aa0ac}
+[data-pc=holz] .w{fill:#f3d9a8;stroke:#5a3517}[data-pc=holz] .w .in{stroke:#a8713a}[data-pc=holz] .b{fill:#6b3a1c;stroke:#2a1408}[data-pc=holz] .b .in{stroke:#d9a066}
+.pc text{font:700 46px Figtree,sans-serif;stroke:none;text-anchor:middle}.w text{fill:#2a1c1c}.b text{fill:#fffaf2}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+#promo{position:absolute;inset:0;z-index:9;background:#082a32bb;display:flex;align-items:center;justify-content:center;gap:6px}#promo button{width:19%;aspect-ratio:1;padding:4px;background:var(--hell)}#promo svg{position:static;width:100%;height:100%}
+.steps{margin-top:16px}#pen[aria-pressed=true]{background:var(--gelb);color:var(--on)}#draw{align-items:center}#draw button{min-width:44px;padding:4px}#draw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-1px}.steps button{flex:1;padding:8px 4px;font-size:20px;line-height:1}
+#nav svg{display:none}
+@media(max-width:660px){#nav{position:fixed;inset:auto 0 0;z-index:20;background:var(--deep);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}#nav button{font-size:13px;padding:6px 0 8px;display:grid;justify-items:center;gap:1px;border:0}#nav svg{display:block;position:static;width:24px;height:24px;fill:currentColor;stroke:none}#nav .in{display:none}body{padding-bottom:66px}header{justify-content:space-between;padding-block:6px}main{grid-template-columns:minmax(0,1fr);gap:18px}#left{max-width:none}}
+</style>
+<header><h1>Rochade</h1><nav id="nav" aria-label="Bereiche"><button data-m="play" aria-pressed="true">Spielen</button><button data-m="ana" aria-pressed="false">Analyse</button><button data-m="train" aria-pressed="false">Training</button><button data-m="learn" aria-pressed="false">Lernen</button><button data-m="list" aria-pressed="false">Partien</button></nav><button id="gear">Einstellungen</button></header>
+<main>
+<div id="left">
+ <div class="who"><span id="topN"></span><time id="topT" hidden></time></div>
+ <div id="wrap"><div id="bar" hidden role="img"><i></i></div><div id="board" role="img" aria-label="Schachbrett"></div></div>
+ <div class="who" style="margin-top:14px"><span id="botN"></span><time id="botT" hidden></time></div>
+ <div class="row steps" id="steps"><button data-s="first" aria-label="Zum Anfang">⏮&#xFE0E;</button><button data-s="prev" aria-label="Zug zurück">◀&#xFE0E;</button><button data-s="next" aria-label="Zug vor">▶&#xFE0E;</button><button data-s="last" aria-label="Zum Ende">⏭&#xFE0E;</button><button data-s="flip" aria-label="Brett drehen">⇅</button><button data-s="draw" id="pen" aria-pressed="false" style="font-size:15px">Pfeile</button></div>
+ <div class="row" id="draw" style="margin-top:8px" hidden><span class="soft" style="flex:1 1 200px">Zieh von Feld zu Feld für einen Pfeil, tippe für eine Markierung.</span><button id="wipe" style="padding-inline:12px">Löschen</button></div>
+</div>
+<style>
+#side{display:grid;gap:14px}section{background:var(--deep);border-radius:10px;padding:16px;display:grid;gap:12px}
+#status{font-size:18px;font-weight:600;min-height:27px}
+#moves{display:grid;grid-template-columns:34px 1fr 1fr;max-height:210px;overflow-y:auto;position:relative;font-variant-numeric:tabular-nums}#moves span{color:var(--soft);padding:5px 0}
+#moves button{min-height:32px;padding:3px 8px;text-align:left;background:none;border-color:transparent}#moves .on{background:var(--gelb);color:var(--on)}
+.bd{display:inline-grid;place-items:center;width:21px;height:21px;border-radius:50%;color:#fff;font:700 12px/1 Figtree,sans-serif;font-style:normal;vertical-align:2px}#moves .bd{margin-left:7px;pointer-events:none}
+.cnt{display:grid;grid-template-columns:1fr 26px 1fr;gap:3px 12px;align-items:center;font-size:15px;margin-top:10px}.cnt :nth-child(3n+1){text-align:right;font-weight:700}.cnt :nth-child(3n){display:flex;gap:10px;font-weight:700}.cnt span span{color:var(--soft);font-weight:400}
+.les{display:grid;gap:6px}.les button{text-align:left;display:flex;justify-content:space-between;gap:8px}.les button.on{border-color:var(--gelb)}.les b{color:var(--gelb)}.les h3{font-size:16px;margin:12px 0 2px}#lt{font-size:17px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form>:is(.full,button){grid-column:1/-1}
+.pv{display:grid;grid-template-columns:58px 1fr;gap:8px;font-size:15px;min-height:26px}.pv b{color:var(--gelb)}.pv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#graph{width:100%;height:90px;background:#231a1d;border-radius:6px;cursor:pointer;display:block}
+.acc{display:grid;grid-template-columns:1fr 1fr;gap:10px}.acc strong{display:block;font:400 34px/1.1 "Young Serif",serif}
+progress{width:100%;accent-color:var(--gelb)}
+#chat{display:grid;gap:10px;max-height:320px;overflow-y:auto}#chat p{white-space:pre-wrap;overflow-wrap:anywhere}#chat .me{color:var(--gelb);font-weight:600}
+.item{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+footer{padding:20px max(16px,3vw);background:var(--deep);font-size:14px;color:var(--soft)}
+</style>
+<div id="side">
+ <section><p id="status" role="status">Lädt …</p><p id="open" class="soft"></p>
+  <div class="row" id="playBtns"><button id="hint">Tipp</button><button id="undo">Zurücknehmen</button><button id="resign">Aufgeben</button><button id="toAna" class="main" hidden>Partie auswerten</button></div>
+  <div id="lines" hidden></div>
+  <div class="row" id="anaBtns" hidden><button id="review" class="main">Partie auswerten</button><button id="key">Nächster Schlüsselmoment</button><button id="retry">Besseren Zug suchen</button><button id="back" hidden>Zurück zur Partie</button><button id="live">Engine aus</button><button id="copy">PGN kopieren</button></div>
+  <div class="row" id="trainBtns" hidden><button id="show">Lösung zeigen</button><button id="nextP" class="main">Nächste Aufgabe</button></div>
+  <div id="lesson" hidden><p id="lt"></p><div class="row" style="margin-top:12px"><button id="lh">Hinweis</button><button id="lr">Von vorne</button><button id="ln" class="main">Nächste Lektion</button></div></div>
+  <progress id="prog" max="1" hidden aria-label="Auswertung"></progress>
+  <div id="result" hidden><div class="acc"><div><strong id="accW"></strong><span class="soft">Genauigkeit Weiss</span></div><div><strong id="accB"></strong><span class="soft">Genauigkeit Schwarz</span></div></div><div class="cnt" id="cnt"></div><svg id="graph" role="img" aria-label="Verlauf der Bewertung" style="margin-top:10px"></svg></div>
+  <div id="moves"></div>
+  <form id="typed" class="row"><input id="san" style="flex:1" placeholder="Zug eintippen, z. B. Sf3" aria-label="Zug eintippen" autocomplete="off"><button>Ziehen</button></form>
+ </section>
+ <section id="course" hidden><h2>Lektionen</h2><p class="soft" id="ldone"></p><div id="ll" class="les"></div></section>
+ <section id="new"><h2>Neue Partie</h2><form class="form" id="newF"><label class="full">Gegner<select id="level"></select></label><label>Deine Farbe<select id="color"><option value="w">Weiss</option><option value="b">Schwarz</option><option value="r">Zufall</option></select></label><label>Bedenkzeit<select id="tc"><option value="0">Ohne Uhr</option><option value="180+2">3 Min + 2 s</option><option value="300">5 Min</option><option value="600">10 Min</option><option value="900+10">15 Min + 10 s</option></select></label><button class="main">Partie starten</button></form></section>
+ <section id="load" hidden><h2>Partie laden</h2><form class="form" id="loadF"><label class="full">PGN oder FEN einfügen<textarea id="pgn" rows="4"></textarea></label><label class="full">Ich spielte<select id="mine"><option value="w">Weiss</option><option value="b">Schwarz</option></select></label><button>Laden</button></form><p class="soft" id="loadMsg">Auf chess.com oder Lichess kannst du beendete Partien als PGN exportieren und hier einfügen.</p>
+  <form id="cc" class="row" hidden><input id="ccu" style="flex:1" placeholder="chess.com-Benutzername" aria-label="chess.com-Benutzername" autocapitalize="off"><button>Partien holen</button></form><div id="ccl"></div></section>
+ <section id="games" hidden><h2>Gespeicherte Partien</h2><div id="gl"></div></section>
+ <section id="coach"><h2>KI-Coach</h2><div class="row" id="ask"><button data-q="Erkläre mir diese Stellung: Wer steht besser und warum?">Stellung erklären</button><button data-q="Welchen Plan soll ich hier verfolgen?">Plan</button><button data-q="Beurteile den letzten Zug. War er gut, und was wäre die beste Alternative gewesen?">Letzter Zug</button></div><div id="chat" aria-live="polite"></div><form id="chatF" class="row"><input id="q" style="flex:1" placeholder="Frage zur Stellung" aria-label="Frage an den Coach"><button id="send">Fragen</button></form></section>
+</div></main>
+<footer>Rechenkern: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 19</a> (GPLv3). Regeln: <a href="https://github.com/jhlywa/chess.js">chess.js</a> (BSD).</footer>
+<style>
+dialog{width:min(560px,calc(100vw - 24px));max-height:88dvh;overflow:auto;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px}dialog::backdrop{background:#000a}
+dialog h3{font-size:16px;margin:18px 0 8px}.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.pick button{padding:6px;font-size:14px;display:grid;gap:4px;justify-items:center}.pick [aria-pressed=true]{outline:3px solid var(--gelb)}
+.sw{display:grid;grid-template-columns:1fr 1fr;width:56px;aspect-ratio:1;border-radius:4px;overflow:hidden}.pick svg{position:static;width:44px;height:44px}
+.tog label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:16px;color:var(--ink)}.tog input{width:22px;height:22px;min-height:0;accent-color:var(--gelb)}.tog select{width:auto}
+</style>
+<dialog id="set" aria-labelledby="seth"><div class="row" style="justify-content:space-between;align-items:center"><h2 id="seth">Einstellungen</h2><button id="setx">Fertig</button></div>
+<h3>Brett</h3><div class="pick" id="pb"></div><h3>Figuren</h3><div class="pick" id="pp"></div><h3>Farbschema</h3><div class="pick" id="pu"></div>
+<h3>Spiel</h3><div class="tog" id="tg"></div>
+<h3 id="insth" hidden>App</h3><button id="inst" hidden>Auf diesem Gerät installieren</button>
+<h3>Datensicherung</h3><p class="soft">Damit nimmst du Partien, Aufgaben und Lernstand auf ein anderes Gerät mit.</p><label style="margin:8px 0">Sicherung<textarea id="bk" rows="2"></textarea></label><div class="row"><button id="bx">Sicherung kopieren</button><button id="bi">Sicherung einlesen</button></div></dialog>
+<script type="module" src="app.js"></script>
+</body></html>
