@@ -31,9 +31,11 @@ h1{font-size:28px}nav{display:flex;flex-wrap:wrap;gap:2px}
 nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 11px}
 #acct[hidden]+#gear{margin-left:auto}nav [aria-pressed=true]{border-color:var(--gelb);color:var(--gelb)}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,400px);gap:24px;max-width:1240px;margin:auto;padding:18px max(16px,3vw) 32px;align-items:start}
-#left{width:100%;max-width:max(300px,calc(100dvh - 236px));margin-inline:auto}
-.who{display:flex;justify-content:space-between;align-items:center;min-height:36px;gap:10px;font-weight:600}
-.who small{color:var(--soft);font-weight:400;margin-left:8px}.who time{font-size:20px;font-variant-numeric:tabular-nums;background:var(--deep);padding:2px 10px;border-radius:6px}
+#left{width:100%;max-width:max(300px,calc(100dvh - 262px));margin-inline:auto}
+.who{display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:10px;font-weight:600;margin-bottom:8px}#wrap+.who{margin:12px 0 0}
+.who>span{display:flex;align-items:center;gap:10px;line-height:1.2}.ava{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:9px;color:#fff;font-weight:700}.who .cap:empty{display:none}.who .cap{display:flex;align-items:center;min-height:17px;margin:2px 0 0;font-size:13px}.who .cap .pc{position:static;width:17px;height:17px;margin-right:-6px;cursor:default;stroke-width:5}.who .cap i{font-style:normal;margin-left:10px}
+.who time.on{background:var(--gelb);color:var(--on)}.who time.low{background:#b3261e;color:#fff}
+.who small{color:var(--soft);font-weight:400}.who time{font-size:20px;font-variant-numeric:tabular-nums;background:var(--deep);padding:2px 10px;border-radius:6px}
 #preX{min-height:36px;padding:4px 12px;font-size:14px;margin-left:auto;border-color:var(--rot);color:var(--rot)}
 #wrap{display:flex;gap:8px}
 #bar{width:18px;flex:none;background:#231a1d;border-radius:4px;overflow:hidden;position:relative}#bar i{position:absolute;inset:auto 0 0;height:50%;background:#fffaf2;transition:height .3s}#bar.flip i{inset:0 0 auto}
@@ -53,7 +55,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,400px);gap:24
 #promo{position:absolute;inset:0;z-index:9;background:#082a32bb;display:flex;align-items:center;justify-content:center;gap:6px}#promo button{width:19%;aspect-ratio:1;padding:4px;background:var(--hell)}#promo svg{position:static;width:100%;height:100%}
 #tsub button{flex:1}#tsub [aria-pressed=true]{border-color:var(--gelb);color:var(--gelb)}#tmsg{display:grid;gap:8px}#tmsg ul{margin:0;padding-left:20px;display:grid;gap:6px}.call{background:var(--bg);border:1px solid var(--gelb);border-radius:8px;padding:10px 12px;font-weight:600}.chkl{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;font-size:15px}.chkl .soft{grid-column:1/-1}.chkl .done{color:var(--gelb)}.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--ink)}.chk input{width:20px;height:20px;min-height:0;accent-color:var(--gelb)}.steps{margin-top:16px}#pen[aria-pressed=true]{background:var(--gelb);color:var(--on)}#draw{align-items:center}#draw button{min-width:44px;padding:4px}#draw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-1px}.steps button{flex:1;padding:8px 4px;font-size:20px;line-height:1}
 #nav svg{display:none}
-@media(max-width:660px){#nav{position:fixed;inset:auto 0 0;z-index:20;background:var(--deep);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}#nav button{font-size:13px;padding:6px 0 8px;display:grid;justify-items:center;gap:1px;border:0}#nav svg{display:block;position:static;width:24px;height:24px;fill:currentColor;stroke:none}#nav .in{display:none}body{padding-bottom:66px}header{justify-content:space-between;padding-block:6px}main{grid-template-columns:minmax(0,1fr);gap:18px}#left{max-width:none}}
+@media(max-width:660px){#nav{position:fixed;inset:auto 0 0;z-index:20;background:var(--deep);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px)}#nav button{font-size:13px;padding:6px 0 8px;display:grid;justify-items:center;gap:1px;border:0}#nav .dot{position:absolute;top:3px;left:55%}#nav button{position:relative}#nav svg{display:block;position:static;width:24px;height:24px;fill:currentColor;stroke:none}#nav .in{display:none}body{padding-bottom:66px}header{justify-content:space-between;padding-block:6px}main{grid-template-columns:minmax(0,1fr);gap:18px}#left{max-width:none}}
 </style>
 <div id="pmTop"></div>
 <header><h1>Rochade</h1><nav id="nav" aria-label="Bereiche"><button data-m="play" aria-pressed="true">Spielen</button><button data-m="ana" aria-pressed="false">Analyse</button><button data-m="train" aria-pressed="false">Training</button><button data-m="learn" aria-pressed="false">Lernen</button><button data-m="list" aria-pressed="false">Partien</button></nav><button id="acct" hidden>Anmelden</button><button id="gear">Einstellungen</button></header>
@@ -61,12 +63,16 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,400px);gap:24
 <div id="left">
  <div class="who"><span id="topN"></span><time id="topT" hidden></time></div>
  <div id="wrap"><div id="bar" hidden role="img"><i></i></div><div id="board" role="img" aria-label="Schachbrett"></div></div>
- <div class="who" style="margin-top:14px"><span id="botN"></span><button id="preX" hidden></button><time id="botT" hidden></time></div>
+ <div class="who"><span id="botN"></span><button id="preX" hidden></button><time id="botT" hidden></time></div>
  <div class="row steps" id="steps"><button data-s="first" aria-label="Zum Anfang">⏮&#xFE0E;</button><button data-s="prev" aria-label="Zug zurück">◀&#xFE0E;</button><button data-s="next" aria-label="Zug vor">▶&#xFE0E;</button><button data-s="last" aria-label="Zum Ende">⏭&#xFE0E;</button><button data-s="flip" aria-label="Brett drehen">⇅</button><button data-s="draw" id="pen" aria-pressed="false" style="font-size:15px">Pfeile</button></div>
  <div class="row" id="draw" style="margin-top:8px" hidden><span class="soft" style="flex:1 1 200px">Zieh von Feld zu Feld für einen Pfeil, tippe für eine Markierung.</span><button id="wipe" style="padding-inline:12px">Löschen</button></div>
 </div>
 <style>
-#side{display:grid;gap:14px}section{background:var(--deep);border-radius:10px;padding:16px;display:grid;gap:12px}
+#side{display:grid;gap:14px}section{background:var(--deep);border-radius:14px;padding:18px;display:grid;gap:14px}
+fieldset{border:0;padding:0;margin:0}legend{padding:0;margin-bottom:6px;font-size:14px;color:var(--soft)}.opts{display:flex;flex-wrap:wrap;gap:8px}.opts label{position:relative;flex:1 1 auto;display:block}.opts input{position:absolute;inset:0;opacity:0;min-height:0;cursor:pointer}.opts span{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:15px;font-weight:600;text-align:center}.opts input:checked+span{border-color:var(--gelb);box-shadow:inset 0 0 0 1px var(--gelb)}.opts input:hover+span{border-color:var(--gelb)}.opts input:focus-visible+span{outline:3px solid var(--gelb);outline-offset:2px}.opts .pc{position:static;width:28px;height:28px;background:#d9775a;border-radius:6px}#times{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#times span{padding:6px 2px;font-size:14px;white-space:nowrap}#panel.play #playBtns{order:5}
+#levels{display:grid;grid-template-columns:1fr 1fr}#levels span{justify-content:flex-start;text-align:left;line-height:1.2}#levels small{display:block;font-weight:400;font-size:13px;color:var(--soft)}#levels .ava{width:34px;height:34px;min-height:0;border:0;padding:0;justify-content:center;color:#fff;box-shadow:none}
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:4px}.tabs button{flex:1;border:0;background:none;min-height:40px}.tabs [aria-pressed=true]{background:var(--gelb);color:var(--on)}
+.fr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 0}.fr>div{flex:1 1 110px;overflow-wrap:anywhere;line-height:1.3}.fr small{display:block;color:var(--soft)}.fr button{padding:6px 12px}#friends h3{font-size:16px;margin:6px 0 4px}#fmsg:empty{display:none}#playBtns button{flex:1 1 auto}.dot{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-left:6px;border-radius:10px;background:var(--rot);color:#200;font-size:12px;line-height:1}
 #status{font-size:18px;font-weight:600;min-height:27px}
 #moves{display:grid;grid-template-columns:34px 1fr 1fr;max-height:210px;overflow-y:auto;position:relative;font-variant-numeric:tabular-nums}#moves span{color:var(--soft);padding:5px 0}
 #moves button{min-height:32px;padding:3px 8px;text-align:left;background:none;border-color:transparent}#moves .on{background:var(--gelb);color:var(--on)}
@@ -83,11 +89,11 @@ progress{width:100%;accent-color:var(--gelb)}
 footer{padding:20px max(16px,3vw);background:var(--deep);font-size:14px;color:var(--soft)}
 </style>
 <div id="side">
- <section><div id="tsub" class="row" hidden><button data-t="game">Übungspartie</button><button data-t="puzzle">Aufgaben</button></div>
+ <section id="panel"><div id="tsub" class="row" hidden><button data-t="game">Übungspartie</button><button data-t="puzzle">Aufgaben</button></div>
   <div id="walk" hidden><div class="row" style="justify-content:space-between;align-items:center"><strong id="wn"></strong><button id="endWalk">Beenden</button></div>
    <div class="row" style="gap:4px 20px;margin-top:6px"><label class="chk"><input type="checkbox" id="wk">Nur Schlüsselmomente</label><label class="chk" id="wal"><input type="checkbox" id="wa">Claude erklärt</label></div></div>
   <p id="status" role="status">Lädt …</p><div id="why" style="display:grid;gap:8px" aria-live="polite" hidden></div><p id="open" class="soft"></p>
-  <div class="row" id="playBtns"><button id="hint">Tipp</button><button id="undo">Zurücknehmen</button><button id="resign">Aufgeben</button><button id="toAna" class="main" hidden>Partie auswerten</button></div>
+  <div class="row" id="playBtns"><button id="toAna" class="main" hidden>Partie auswerten</button><button id="rematch" hidden>Revanche</button><button id="undo">Zurücknehmen</button><button id="offer" hidden>Remis anbieten</button><button id="nodraw" hidden>Remis ablehnen</button><button id="resign">Aufgeben</button><button id="newBtn">Neue Partie</button></div>
   <div id="lines" hidden></div>
   <div class="row" id="anaBtns" hidden><button id="goWalk" class="main">Zug für Zug durchgehen</button><button id="review">Partie auswerten</button><button id="key">Nächster Schlüsselmoment</button><button id="retry">Besseren Zug suchen</button><button id="back" hidden>Zurück zur Partie</button><button id="live">Engine aus</button><button id="copy">PGN kopieren</button></div>
   <div id="tgame" hidden><div id="tmsg" aria-live="polite"></div><div class="row" id="tbtn" style="margin-top:12px"></div></div>
@@ -101,7 +107,11 @@ footer{padding:20px max(16px,3vw);background:var(--deep);font-size:14px;color:va
  <section id="course" hidden><h2>Lektionen</h2><p class="soft" id="ldone"></p><div id="ll" class="les"></div></section>
  <section id="tnew" hidden><h2>Übungspartie</h2><p class="soft">Der Trainer hält dich vor groben Fehlern auf und meldet, wenn eine Chance da ist.</p><form class="form" id="tnewF"><label class="full">Start<select id="ts"></select></label><label>Gegner<select id="tl"></select></label><label>Deine Farbe<select id="tcol"><option value="w">Weiss</option><option value="b">Schwarz</option></select></label><button class="main">Übungspartie starten</button></form>
   <div class="row" style="gap:0 20px"><label class="chk"><input type="checkbox" id="tw">Vor Patzern warnen</label><label class="chk"><input type="checkbox" id="tc2">Chancen melden</label></div></section>
- <section id="new"><h2>Neue Partie</h2><form class="form" id="newF"><label class="full">Gegner<select id="level"></select></label><label>Deine Farbe<select id="color"><option value="w">Weiss</option><option value="b">Schwarz</option><option value="r">Zufall</option></select></label><label>Bedenkzeit<select id="tc"><option value="0">Ohne Uhr</option><option value="180+2">3 Min + 2 s</option><option value="300">5 Min</option><option value="600">10 Min</option><option value="900+10">15 Min + 10 s</option></select></label><button class="main">Partie starten</button></form></section>
+ <section id="new"><h2>Neue Partie</h2><div class="tabs" id="who"><button type="button" data-w="comp" aria-pressed="true">Computer</button><button type="button" data-w="friend" aria-pressed="false">Freunde</button></div>
+  <form id="newF" style="display:grid;gap:14px"><fieldset id="lvF"><legend>Gegner</legend><div id="levels" class="opts"></div></fieldset>
+  <fieldset><legend>Deine Farbe</legend><div class="opts" id="colors"></div></fieldset>
+  <fieldset><legend>Bedenkzeit</legend><div class="opts" id="times"><label><input type="radio" name="tc" value="0" checked><span>Ohne</span></label><label><input type="radio" name="tc" value="180+2"><span>3 + 2</span></label><label><input type="radio" name="tc" value="300"><span>5 Min</span></label><label><input type="radio" name="tc" value="600"><span>10 Min</span></label><label><input type="radio" name="tc" value="900+10"><span>15 + 10</span></label></div></fieldset>
+  <button type="button" id="goOn" hidden></button><button class="main" id="goComp">Partie starten</button></form><div id="friends" hidden></div></section>
  <section id="load" hidden><h2>Partie laden</h2><form class="form" id="loadF"><label class="full">PGN oder FEN einfügen<textarea id="pgn" rows="4"></textarea></label><label class="full">Ich spielte<select id="mine"><option value="w">Weiss</option><option value="b">Schwarz</option></select></label><button>Laden</button></form><p class="soft" id="loadMsg">Auf chess.com oder Lichess kannst du beendete Partien als PGN exportieren und hier einfügen.</p>
   <form id="cc" class="row" hidden><input id="ccu" style="flex:1" placeholder="chess.com-Benutzername" aria-label="chess.com-Benutzername" autocapitalize="off"><button>Partien holen</button></form><div id="ccl"></div></section>
  <section id="games" hidden><h2>Gespeicherte Partien</h2><div id="gl"></div></section>
@@ -133,6 +143,6 @@ dialog h3{font-size:16px;margin:18px 0 8px}.pick{display:grid;grid-template-colu
 <div class="row"><button id="aSync">Jetzt abgleichen</button><button id="aOut">Abmelden</button></div>
 <p class="soft">Beim Abmelden verschwinden deine Partien von diesem Gerät. Im Konto bleiben sie gespeichert.</p></div>
 <p id="aMsg" role="alert" style="margin-top:12px"></p></dialog>
-<script src="pm-kit.js"></script><script src="pm-cloud.js"></script>
+<script src="pm-kit.js"></script><script src="pm-cloud.js"></script><script src="pm-friends.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>

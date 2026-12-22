@@ -2,7 +2,8 @@
 
 Eine private Schach-App im Browser: spielen, auswerten, lernen. Ohne Build-Schritt, offline nutzbar, auf Wunsch mit peppigminze-Konto.
 
-- **Spielen:** acht Gegner, Uhr, Tipps, mehrere Premoves hintereinander
+- **Spielen:** acht Computer-Gegner, Uhr, mehrere Premoves hintereinander, bewusst ohne Tipps und Bewertung
+- **Online:** Freunde über den Benutzernamen hinzufügen und gegen sie spielen, mit oder ohne Uhr, Remis, Revanche
 - **Pfeile:** rechte Maustaste ziehen (Umschalt grün, Alt blau, Ctrl rot) oder am Handy den Knopf „Pfeile“ nutzen
 - **Auswertung:** jeder Zug von brillant bis Patzer, Genauigkeit, Verlauf, Schlüsselmomente und eine Begründung, warum ein Zug gut oder schlecht war
 - **Durchgang:** die Partie Zug für Zug mit Erklärung und bestem Zug, in Claude von Claude geschrieben, sonst aus eingebauten Regeln
@@ -37,13 +38,14 @@ Dann <http://localhost:8000> öffnen. Direkt per Doppelklick auf `index.html` ge
 | `lessons.js` | Lektionen |
 | `konto.js` | Anmelden, Abmelden und Status des Abgleichs (die Datenlogik steht in `app.js`) |
 | `pm-setup.js` | peppigminze-Leiste und Anleitung |
-| `pm-kit.js`, `pm-cloud.js` | gemeinsame peppigminze-Bausteine, nie hier ändern |
+| `online.js` | Freunde und Online-Partien |
+| `pm-kit.js`, `pm-cloud.js`, `pm-friends.js` | gemeinsame peppigminze-Bausteine, nie hier ändern |
 | `fonts/` | Figtree, Young Serif und JetBrains Mono, selbst gehostet (SIL OFL) |
 | `sw.js`, `manifest.json` | Installation und Offline-Betrieb |
 | `engine.js` | Stockfish.js 19 lite (WebAssembly eingebettet), `engine-asm.js` als Ersatz |
 | `chess.js` | Schachregeln |
 
-Ohne Konto liegen die Daten nur im Browser. Mit Konto liegen sie zusätzlich in Firebase unter `apps/rochade/users/{uid}/`. Ohne Konto kommen sie über „Datensicherung“ in den Einstellungen auf ein anderes Gerät.
+Ohne Konto liegen die Daten nur im Browser. Mit Konto liegen sie zusätzlich in Firebase unter `apps/rochade/users/{uid}/`, laufende Online-Partien unter `apps/rochade/matches/`. Ohne Konto kommen sie über „Datensicherung“ in den Einstellungen auf ein anderes Gerät.
 
 ## Lizenz
 

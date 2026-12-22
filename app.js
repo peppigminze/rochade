@@ -5,6 +5,7 @@ import { setup, plan, nudge } from './plan.js';
 import { COURSE } from './lessons.js';
 import { mountBar } from './pm-setup.js';
 import { mountKonto, redraw } from './konto.js';
+import { mountOnline } from './online.js';
 const mk = fen => new Chess(fen, { skipValidation: true }); // lessons use boards without kings
 const $ = id => document.getElementById(id);
 const START = new Chess().fen();
@@ -12,7 +13,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem('rochade.' + k)) ?? d } catch { return d } }, set(k, v) { if (!ls.off) try { localStorage.setItem('rochade.' + k, JSON.stringify(v)) } catch {} } };
 
 /* ---------- Settings ---------- */
-const set = { board: 'terra', pc: 'rochade', ui: 'petrol', coords: true, dots: true, anim: true, sound: false, bar: true, pre: true, queen: false, num: true, ai: true, keys: false, tsub: 'game', twarn: true, tchance: true, think: 'normal', ...ls.get('set', {}) };
+const set = { board: 'terra', pc: 'rochade', ui: 'petrol', coords: true, dots: true, anim: true, sound: false, bar: true, pre: true, queen: false, num: true, ai: true, keys: false, tsub: 'game', twarn: true, tchance: true, think: 'normal', typed: false, ...ls.get('set', {}) };
 const BOARDS = { terra: ['Terrakotta', '#f4e3d3', '#d9775a'], holz: ['Holz', '#ecd0a4', '#a86f3e'], wiese: ['Wiese', '#e9f0da', '#64976a'], ozean: ['Ozean', '#dfeaf0', '#5487a6'], schiefer: ['Schiefer', '#dadde1', '#7b8592'], beere: ['Beere', '#f5e1ea', '#ad5f88'], nacht: ['Nacht', '#97a3bb', '#465273'], druck: ['Druck', '#ffffff', '#b8b8b8'] };
 const SETS = { rochade: 'Rochade', flach: 'Flach', holz: 'Holz', text: 'Buchstaben' }, UIS = { petrol: ['Petrol', '#0d3b45', '#ffd166'], nacht: ['Nacht', '#26272b', '#ff9f6b'], beere: ['Beere', '#4a1734', '#ffb3c7'], hell: ['Hell', '#ffffff', '#0b5f73'] };
 function look() {
@@ -118,7 +119,7 @@ const replay = c => { const g = mk(c.start); c.moves.forEach(m => g.move(m.uci))
 const toMove = (g, uci) => { const m = g.move(uci); return { san: m.san, uci: m.lan, fen: m.after, cap: !!m.captured } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const sanLine = (fen, pv, n = 8) => { const g = mk(fen), out = []; for (const u of pv.slice(0, n)) { try { const w = g.turn() === 'w', no = g.moveNumber(), m = g.move(u); out.push((w ? no + '. ' : out.length ? '' : no + '… ') + de(m.san)) } catch { break } } return out.join(' ') };
-const save = () => ls.set('state', { play: S.play, tg: S.tg, ana: { ...S.ana, main: undefined }, mode: S.mode });
+const save = () => ls.set('state', { play: S.play, comp: S.comp, tg: S.tg, ana: { ...S.ana, main: undefined }, mode: S.mode });
 
 /* ---------- Storage: local copy at once, shared database when there is one ---------- */
 let db = null;
@@ -297,7 +298,7 @@ function userMove(uci) {
   if (S.mode === 'learn') return checkLesson(uci);
   if (S.mode === 'ana') cancelReview();
   push(c, uci);
-  if (S.mode === 'play') { tick(true); if (!finish()) reply() }
+  if (S.mode === 'play') { if (c.on) { busy = true; online.move(c, uci) } else { tick(true); if (!finish()) reply() } }
   refresh();
 }
 function outcome(c) {
@@ -307,7 +308,7 @@ function outcome(c) {
   return why ? { res: '1/2-1/2', why } : null;
 }
 function finish(reason) {
-  const c = S.play; if (c.over) return true; const r = reason || outcome(c);
+  const c = S.play; if (c.on) return online.over(c, reason); if (c.over) return true; const r = reason || outcome(c);
   if (!r) return false;
   c.over = r; busy = false; playTok++; pre = [];
   if (c.lesson && r.res === (c.color === 'w' ? '1-0' : '0-1')) markDone(c.lesson);
@@ -335,7 +336,7 @@ async function reply() {
 /* clock */
 let tLast = Date.now();
 function tick(moved) {
-  const c = S.play, now = Date.now(), d = now - tLast; tLast = now; if (!c.tc || c.over || !c.id || !c.moves.length) return;
+  const c = S.play, now = Date.now(), d = now - tLast; tLast = now; if (c.on) { online?.tick(c); if (c.tc && S.mode === 'play') drawWho(); return } if (!c.tc || c.over || !c.id || !c.moves.length) return;
   const turn = c.moves.length % 2 === (c.start.split(' ')[1] === 'w' ? 0 : 1) ? 'w' : 'b', who = moved ? (turn === 'w' ? 'b' : 'w') : turn;
   if (moved && c.moves.length === 1) return;
   c.tc[who] -= d; if (moved) c.tc[who] += c.tc.inc * 1000;
@@ -344,6 +345,26 @@ function tick(moved) {
 }
 setInterval(() => tick(false), 200);
 addEventListener('pagehide', save);
+
+/* ---------- Online games: same board, moves come from the friend instead of the engine ---------- */
+let online = null;
+const foeTurn = c => !c.over && fenAt(c, c.moves.length).split(' ')[1] !== c.color;
+const park = () => { if (!S.play.on && S.play.id && !S.play.over && S.play.moves.length) S.comp = S.play }; // the game against the computer waits
+function showMatch(m, open) {
+  let c = S.play; const here = S.mode === 'play';
+  if (open || c.on !== m.id) { park(); playTok++; pre = []; draws = []; arrows = []; sel = null; if (c.on !== m.id) c = S.play = { ...ctx(), id: 'o' + m.id, on: m.id, color: m.side, flip: m.side === 'b', over: null, tc: null }; if (!here) S.mode = 'play'; c.menu = false; noAnim = true }
+  Object.assign(c, { foe: m.foe, foeId: m.side === 'w' ? m.b : m.w, tcs: m.tc ? m.tc.base + '+' + m.tc.inc : '0' }); if (m.tc) c.tc ??= { ...m.left };
+  if (c.moves.some((x, i) => x.uci !== m.moves[i])) { c.moves = []; c.ply = 0; pre = []; sel = null; noAnim = true } // the server did not take our move
+  const n = c.moves.length, back = !c.moves.length && m.moves.length > 1; let foe = false;
+  try { for (const u of m.moves.slice(n)) { c.ply = c.moves.length; if (back) c.moves.push(toMove(mk(fenAt(c)), u)), c.ply++; else push(c, u); foe = true } } catch { c.over = { res: '*', why: 'Ungültiger Zug des Gegners' } }
+  if (foe) { arrows = []; if (!drag) sel = null; noAnim = back || !!drag }
+  if (m.st === 'done') { c.over = { res: m.res, why: m.why }; pre = [] }
+  busy = foeTurn(c); online?.tick(c); if (S.mode === 'play') refresh(); else save();
+  if (open) $('left').scrollIntoView({ block: 'nearest' });
+  if (foe && !busy && pre.length) { const id = c.id; setTimeout(() => S.play.id === id && runPre(), 120) }
+}
+const saveMatch = m => { const id = 'o' + m.id; if (m.moves.length > 1 && !games.some(g => g.id === id)) put('games', { id, at: m.at.toMillis(), start: START, moves: m.moves, you: m.side, white: m.names.w, black: m.names.b, res: m.res, why: m.why }) };
+const locked = fen => !!online?.locked(fen), LOCK = 'Diese Stellung gehört zu einer laufenden Online-Partie. Hilfe gibt es erst nach der Partie.';
 
 /* ---------- Analysis ---------- */
 const ended = fen => { const g = mk(fen); return g.isCheckmate() ? { cp: null, mate: g.turn() === 'w' ? -0.5 : 0.5 } : g.isStalemate() || g.isInsufficientMaterial() ? { cp: 0, mate: null } : null };
@@ -357,7 +378,7 @@ function live() {
   const tok = ++liveTok; if (engine.cur?.live) engine.w.postMessage('stop');
   if (walk && S.ana.review) return setBar(S.ana.review.win[S.ana.ply], Math.round(S.ana.review.win[S.ana.ply]) + ' %');
   if (S.mode !== 'ana' || !liveOn || reviewing) return;
-  const fen = fenAt(S.ana), e = ended(fen);
+  const fen = fenAt(S.ana), e = ended(fen); if (locked(fen)) { arrows = []; lastLines = null; $('lines').innerHTML = `<p>${LOCK}</p>`; return setBar(50, 'gesperrt') }
   if (e) { $('lines').innerHTML = `<p>${e.mate ? 'Matt.' : 'Remis.'}</p>`; lastLines = null; return setBar(e.mate ? (e.mate > 0 ? 100 : 0) : 50, e.mate ? 'Matt' : 'Remis') }
   drawLines(null, fen); let t = 0;
   const show = ls_ => { if (tok !== liveTok) return; if (!hintAlt()) arrows = ls_[0] ? [[ls_[0].pv[0], '#0b6b7c']] : []; drawLines(ls_.filter(Boolean), fen); if (!drag) drawArrows() };
@@ -368,6 +389,7 @@ const hintAlt = () => { const c = S.ana, i = c.ply - 1; if (!c.review || i < 0) 
 const better = (c, i) => !['book', 'forced', 'best'].includes(c.review.marks[i]) && c.review.best[i] && c.review.best[i] !== c.moves[i].uci;
 const cancelReview = () => { if (reviewing) { reviewing = 0; $('prog').hidden = true } };
 async function review() {
+  if (S.ana.moves.some(m => locked(m.fen))) { $('status').textContent = LOCK; return }
   const c = S.ana, job = reviewing = Date.now(), moves = c.moves, ev = []; if (!moves.length) { reviewing = 0; return }
   arrows = []; refresh(); $('prog').hidden = false; $('prog').value = 0;
   try {
@@ -509,7 +531,7 @@ function drawCourse() {
   $('ll').innerHTML = COURSE.map(s => `<h3>${s.t}</h3>` + s.l.map(l => `<button data-l="${l.id}" class="${l === lesson ? 'on' : ''}"><span>${l.n}</span>${isDone(l.id) ? '<b aria-label="geschafft">✓</b>' : ''}</button>`).join('')).join('');
 }
 function openLesson(l, scroll) {
-  if (l.play) { setMode('play'); newGame(7, 'w', '0', l); return }
+  if (l.play) { setMode('play'); newGame(7, 'w', '0', l); S.play.go = true; return refresh() }
   lesson = l; lState = 'ask'; stars = [...(l.stars || [])]; S.learn = { ...ctx(l.fen), flip: lSide() === 'b' }; arrows = []; draws = []; sel = null; noAnim = true; chat = []; drawChat();
   if (l.line && l.fen.split(' ')[1] !== lSide()) replyLesson(); drawCourse(); refresh(); if (scroll) $('left').scrollIntoView({ block: 'nearest' });
 }
@@ -538,9 +560,13 @@ const clock = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) 
 function drawWho() {
   const c = view(), top = c.flip ? 'w' : 'b', bot = c.flip ? 'b' : 'w', val = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, m = { w: 0, b: 0 };
   mk(fenAt(c)).board().flat().forEach(p => p && (m[p.color] += val[p.type]));
-  const name = s => { const n = (S.mode === 'play' || inGame()) && c.id ? (s === c.color ? 'Du' : LEVELS[c.level].n) : (S.mode === 'ana' && c.names?.[s]) || (s === 'w' ? 'Weiss' : 'Schwarz'), d = m[s] - m[s === 'w' ? 'b' : 'w']; return esc(n) + (d > 0 && S.mode !== 'learn' ? `<small>+${d}</small>` : '') };
-  $('topN').innerHTML = name(top); $('botN').innerHTML = name(bot);
-  for (const [el, s] of [[$('topT'), top], [$('botT'), bot]]) { el.hidden = !(S.mode === 'play' && c.tc); if (c.tc) el.textContent = clock(c.tc[s]) }
+  const vs = (S.mode === 'play' || inGame()) && c.id, stock = { p: 8, n: 2, b: 2, r: 2, q: 1 }, have = {}; if (S.mode === 'play') mk(fenAt(c)).board().flat().forEach(p => p && (have[p.color + p.type] = (have[p.color + p.type] || 0) + 1));
+  const name = s => { const o = s === 'w' ? 'b' : 'w', foe = vs && s !== c.color, n = foe ? c.on ? c.foe : LEVELS[c.level].n : vs ? 'Du' : (S.mode === 'ana' && c.names?.[s]) || (s === 'w' ? 'Weiss' : 'Schwarz'), d = m[s] - m[o], more = d > 0 && S.mode !== 'learn' ? '+' + d : '';
+    if (!vs || S.mode !== 'play') return esc(n) + (more ? `<small>${more}</small>` : '');
+    const [a, b] = c.on ? [n] : n.split(', '); return ava(a, foe && !c.on ? c.level : foe ? 4 : 6) + `<span>${esc(a)}${b ? ` <small>${esc(b)}</small>` : ''}<small class="cap">${'pnbrq'.split('').map(t => pieceSvg(o, t).repeat(Math.max(0, stock[t] - (have[o + t] || 0)))).join('')}${more ? `<i>${more}</i>` : ''}</small></span>` };
+  for (const [el, s] of [[$('topN'), top], [$('botN'), bot]]) { const t = name(s); if (el.last !== t) el.innerHTML = el.last = t }
+  const turn = fenAt(c, c.moves.length).split(' ')[1];
+  for (const [el, s] of [[$('topT'), top], [$('botT'), bot]]) { el.hidden = !(S.mode === 'play' && c.tc); if (c.tc) { el.textContent = clock(c.tc[s]); el.classList.toggle('on', !c.over && s === turn); el.classList.toggle('low', !c.over && s === turn && c.tc[s] < 20000) } }
 }
 const badge = k => { const m = KL[k]; return `<i class="bd" title="${m.n}" style="background:${m.c}${m.d ? ';color:#2a1d00' : ''}">${m.i}</i>` };
 function drawMoves() {
@@ -553,8 +579,8 @@ function status() {
   const c = view(), g = mk(fenAt(c));
   if (S.mode === 'play') {
     if (!c.id) return 'Wähle einen Gegner und starte die Partie.';
-    if (c.over) { const d = c.over.res === '1/2-1/2', won = c.over.res === (c.color === 'w' ? '1-0' : '0-1'); return (d ? 'Remis' : won ? 'Du hast gewonnen' : 'Du hast verloren') + ': ' + c.over.why }
-    return busy ? LEVELS[c.level].n.split(',')[0] + ' überlegt …' : c.ply < c.moves.length ? 'Du blätterst zurück' : g.inCheck() ? 'Schach! Du bist am Zug' : c.goal && !c.moves.length ? c.goal : 'Du bist am Zug';
+    if (c.over) { if (c.over.res === '*') return c.over.why; const d = c.over.res === '1/2-1/2', won = c.over.res === (c.color === 'w' ? '1-0' : '0-1'); return (d ? 'Remis' : won ? 'Du hast gewonnen' : 'Du hast verloren') + ': ' + c.over.why }
+    return c.on && online?.offer(c) === 'foe' ? c.foe + ' bietet Remis an' : busy ? (c.on ? c.foe + ' ist am Zug' : LEVELS[c.level].n.split(',')[0] + ' überlegt …') : c.ply < c.moves.length ? 'Du blätterst zurück' : g.inCheck() ? 'Schach! Du bist am Zug' : c.goal && !c.moves.length ? c.goal : 'Du bist am Zug';
   }
   if (inGame()) {
     if (!c.id) return 'Starte eine Übungspartie.'; if (c.over) { const d = c.over.res === '1/2-1/2', won = c.over.res === (c.color === 'w' ? '1-0' : '0-1'); return (d ? 'Remis' : won ? 'Du hast gewonnen' : 'Partie beendet') + ': ' + c.over.why }
@@ -624,9 +650,10 @@ function refresh() {
   const m = S.mode, c = view(); if (walk && (m !== 'ana' || !c.review)) walk = false; if (!walk) peek = null; drawBoard(); drawWho(); drawMoves(); $('status').textContent = status(); drawWhy();
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
   const show = (id, on) => $(id).hidden = !on, ana = m === 'ana';
-  show('new', m === 'play'); show('load', ana && !walk || m === 'list'); show('games', m === 'list'); show('coach', m !== 'list' && !(m === 'learn' && (!lesson || lesson.stars))); show('course', m === 'learn'); show('lesson', m === 'learn' && lesson); show('key', ana && c.review); show('retry', ana && c.review && c.ply && BAD.includes(c.review.marks[c.ply - 1])); $('pen').setAttribute('aria-pressed', pen); $('draw').hidden = !pen;
-  if (m === 'learn' && lesson) { $('lt').textContent = lesson.stars ? lesson.text : say(); $('lh').hidden = lState === 'done' } show('playBtns', m === 'play' && c.id); show('anaBtns', ana && !walk); show('walk', ana && walk); show('goWalk', c.moves.length && (c.review || !c.main)); show('trainBtns', m === 'train' && !inGame()); show('tsub', m === 'train'); show('tgame', inGame() && c.id); show('tnew', inGame()); if (m === 'train') drawTrain(); show('bar', ana && (liveOn || walk) && set.bar); show('lines', ana && liveOn && !reviewing && !walk); show('typed', m !== 'list' && !(ana && walk)); show('result', ana && c.review && !walk);
-  show('hint', !c.over); show('undo', !c.over); show('resign', !c.over); show('toAna', c.over && c.moves.length); show('back', ana && c.main); show('review', ana && c.moves.length && !c.review && !c.main);
+  const run = c.id && !c.over && (c.go || c.on || c.moves.length); show('new', m === 'play' && (!run || c.menu)); show('panel', m !== 'play' || run || c.moves.length); $('panel').classList.toggle('play', m === 'play'); show('load', ana && !walk || m === 'list'); show('games', m === 'list'); show('coach', m !== 'list' && m !== 'play' && !(m === 'learn' && (!lesson || lesson.stars))); show('course', m === 'learn'); show('lesson', m === 'learn' && lesson); show('key', ana && c.review); show('retry', ana && c.review && c.ply && BAD.includes(c.review.marks[c.ply - 1])); $('pen').setAttribute('aria-pressed', pen); $('draw').hidden = !pen;
+  if (m === 'learn' && lesson) { $('lt').textContent = lesson.stars ? lesson.text : say(); $('lh').hidden = lState === 'done' } show('playBtns', m === 'play' && c.id); show('anaBtns', ana && !walk); show('walk', ana && walk); show('goWalk', c.moves.length && (c.review || !c.main)); show('trainBtns', m === 'train' && !inGame()); show('tsub', m === 'train'); show('tgame', inGame() && c.id); show('tnew', inGame()); if (m === 'train') drawTrain(); show('bar', ana && (liveOn || walk) && set.bar); show('lines', ana && liveOn && !reviewing && !walk); show('typed', set.typed && m !== 'list' && !(ana && walk)); show('result', ana && c.review && !walk);
+  const on = c.on && !c.over, off = on ? online?.offer(c) : ''; show('undo', !c.over && !c.on); show('resign', !c.over); show('toAna', c.over && c.moves.length); show('rematch', c.over && c.on); show('offer', on && off !== 'me'); show('nodraw', off === 'foe'); show('newBtn', !c.menu && run); $('offer').textContent = off === 'foe' ? 'Remis annehmen' : 'Remis anbieten';
+  if (!$('new').hidden) drawNew(); show('back', ana && c.main); show('review', ana && c.moves.length && !c.review && !c.main);
   $('goWalk').disabled = !!reviewing; if (walk) drawWalk();
   $('undo').disabled = c.moves.length < 1; $('review').disabled = !!reviewing; $('live').textContent = liveOn ? 'Engine aus' : 'Engine ein';
   $('show').textContent = pState === 'no' ? 'Nochmals versuchen' : 'Lösung zeigen'; $('show').disabled = !['ask', 'no'].includes(pState); $('bar').classList.toggle('flip', c.flip);
@@ -650,16 +677,26 @@ $('nav').onclick = e => { const m = e.target.closest('button')?.dataset.m; if (m
 $('steps').onclick = e => { const s = e.target.dataset.s, c = view(); if (s === 'flip') { c.flip = !c.flip; noAnim = true; refresh() } else if (s === 'draw') { pen = !pen; sel = null; refresh() } else if (s) go({ first: 0, prev: near(-1), next: near(1), last: c.moves.length }[s]) };
 $('moves').onclick = e => e.target.dataset.i && go(+e.target.dataset.i);
 addEventListener('keydown', e => { if (e.key === 'Escape' && S.mode === 'play' && (pre.length || sel)) return dropPre(); if (e.target.closest('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return; const c = view(), p = { ArrowLeft: near(-1), ArrowRight: near(1), Home: 0, End: c.moves.length }[e.key]; if (p != null) { e.preventDefault(); go(p) } });
-$('level').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${l.n}</option>`).join('');
+const HUES = ['#2e7d4f', '#a3541d', '#8e3a68', '#2b6ca3', '#6b4fa0', '#9c3030', '#3d5a66', '#444444'], ava = (n, i) => `<span class="ava" style="background:${HUES[i % 8]}">${esc(n[0].toUpperCase())}</span>`;
+$('levels').innerHTML = LEVELS.map((l, i) => { const [n, x] = l.n.split(', '); return `<label><input type="radio" name="level" value="${i}"><span>${ava(n, i)}<b>${n}<small>${x || 'Stockfish'}</small></b></span></label>` }).join('');
+$('colors').innerHTML = [['w', 'Weiss'], ['r', 'Zufall'], ['b', 'Schwarz']].map(([v, n]) => `<label><input type="radio" name="color" value="${v}"${v === 'w' ? ' checked' : ''}><span>${v === 'r' ? '' : pieceSvg(v, 'k', 'rochade')}${n}</span></label>`).join('');
+const newVals = () => ['level', 'color', 'tc'].map(n => $('newF').elements[n].value);
+let rival = ls.get('rival', 'comp');
+function drawNew() { const fr = rival === 'friend' && !window.claude; for (const b of $('who').children) b.setAttribute('aria-pressed', b.dataset.w === rival); $('lvF').hidden = $('goComp').hidden = fr; $('friends').hidden = !fr; $('goOn').hidden = fr || !S.comp || !S.play.on; if (S.comp) $('goOn').textContent = 'Weiter gegen ' + LEVELS[S.comp.level].n.split(',')[0] }
+$('who').onclick = e => { const w = e.target.closest('button')?.dataset.w; if (w) { rival = w; ls.set('rival', w); drawNew(); if (w === 'friend') online?.show() } };
+$('goOn').onclick = () => { S.play = S.comp; S.comp = null; S.play.menu = false; pre = []; draws = []; sel = null; busy = false; tLast = Date.now(); noAnim = true; if (foeTurn(S.play)) reply(); refresh() };
+$('offer').onclick = () => online.draw(S.play); $('nodraw').onclick = () => online.draw(S.play, true);
+$('rematch').onclick = () => { online.rematch(S.play); rival = 'friend'; ls.set('rival', rival); refresh() };
+$('newBtn').onclick = () => { S.play.menu = true; refresh(); $('new').scrollIntoView({ block: 'nearest' }) };
 function newGame(level, col, tc, les) {
+  S.comp = null;
   playTok++; busy = false; if (col === 'r') col = Math.random() < .5 ? 'w' : 'b'; const [b, i] = tc.split('+').map(Number);
   S.play = { ...ctx(les?.fen), lesson: les?.id, goal: les?.text, color: col, flip: col === 'b', level, over: null, id: 'g' + Date.now().toString(36), tc: b ? { w: b * 1000, b: b * 1000, inc: i || 0 } : null };
   chat = []; drawChat(); arrows = []; draws = []; pre = []; sel = null; noAnim = true; tLast = Date.now(); if (col === 'b') reply(); refresh();
 }
-$('newF').onsubmit = e => { e.preventDefault(); const v = [$('level').value, $('color').value, $('tc').value]; ls.set('new', v); newGame(+v[0], v[1], v[2]); $('left').scrollIntoView({ block: 'nearest' }) };
+$('newF').onsubmit = e => { e.preventDefault(); const v = newVals(); ls.set('new', v); newGame(+v[0], v[1], v[2]); S.play.go = true; refresh(); $('left').scrollIntoView({ block: 'nearest' }) };
 $('undo').onclick = () => { const c = S.play; playTok++; busy = false; let n = c.moves.length; do n--; while (n > 0 && (fenAt(c, n).split(' ')[1] !== c.color)); c.moves = c.moves.slice(0, Math.max(0, n)); c.ply = c.moves.length; arrows = []; pre = []; sel = null; noAnim = true; if (fenAt(c).split(' ')[1] !== c.color) reply(); refresh() };
 $('resign').onclick = e => { const b = e.currentTarget; if (b.dataset.sure) { finish({ res: S.play.color === 'w' ? '0-1' : '1-0', why: 'Aufgegeben' }); delete b.dataset.sure; b.textContent = 'Aufgeben'; refresh() } else { b.dataset.sure = 1; b.textContent = 'Wirklich?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Aufgeben' }, 3000) } };
-$('hint').onclick = async () => { if (!canMove()) return; const fen = fenAt(S.play), b = $('hint'); b.disabled = true; try { const r = await engine.run({ fen, go: 'movetime 600' }); if (r && S.mode === 'play' && fenAt(S.play) === fen) { arrows = [[r.best, '#0b6b7c']]; noAnim = true; drawBoard() } } catch {} b.disabled = false };
 $('toAna').onclick = () => { const g = games.find(x => x.id === S.play.id); if (g) openGame(g, true) };
 $('review').onclick = review;
 $('back').onclick = () => { Object.assign(S.ana, S.ana.main, { main: null }); arrows = []; noAnim = true; refresh() };
@@ -683,7 +720,7 @@ function drawSet() {
   $('pb').innerHTML = Object.entries(BOARDS).map(([id, [n, a, b]]) => btn('board', id, sq(a, b), n)).join('');
   $('pp').innerHTML = Object.entries(SETS).map(([id, n]) => btn('pc', id, `<span data-pc="${id}" style="background:var(--dunkel);border-radius:4px;display:flex">${pieceSvg('w', 'n', id)}${pieceSvg('b', 'q', id)}</span>`, n)).join('');
   $('pu').innerHTML = Object.entries(UIS).map(([id, [n, a, b]]) => btn('ui', id, sq(a, b), n)).join('');
-  $('tg').innerHTML = [['pre', 'Premoves erlauben'], ['num', 'Eigene Pfeile nummerieren'], ['queen', 'Bauern immer in Dame umwandeln'], ['dots', 'Mögliche Züge anzeigen'], ['coords', 'Koordinaten anzeigen'], ['anim', 'Züge animieren'], ['bar', 'Bewertungsbalken in der Analyse'], ['sound', 'Ton']].map(([k, n]) => `<label for="s-${k}">${n}<input type="checkbox" id="s-${k}" data-k="${k}"${set[k] ? ' checked' : ''}></label>`).join('') + `<label for="s-think">Tempo des Gegners<select id="s-think" data-k="think"><option value="normal">Menschlich</option><option value="fast"${set.think === 'fast' ? ' selected' : ''}>Schnell</option></select></label>`;
+  $('tg').innerHTML = [['pre', 'Premoves erlauben'], ['num', 'Eigene Pfeile nummerieren'], ['queen', 'Bauern immer in Dame umwandeln'], ['dots', 'Mögliche Züge anzeigen'], ['coords', 'Koordinaten anzeigen'], ['anim', 'Züge animieren'], ['bar', 'Bewertungsbalken in der Analyse'], ['typed', 'Züge eintippen'], ['sound', 'Ton']].map(([k, n]) => `<label for="s-${k}">${n}<input type="checkbox" id="s-${k}" data-k="${k}"${set[k] ? ' checked' : ''}></label>`).join('') + `<label for="s-think">Tempo des Gegners<select id="s-think" data-k="think"><option value="normal">Menschlich</option><option value="fast"${set.think === 'fast' ? ' selected' : ''}>Schnell</option></select></label>`;
 }
 const setTo = (k, v) => { set[k] = v; ls.set('set', set); look(); noAnim = true; if (k === 'sound') beep(); refresh() };
 $('gear').onclick = () => { drawSet(); $('set').showModal() }; $('setx').onclick = () => $('set').close(); $('set').onclick = e => { if (e.target === $('set')) $('set').close(); const b = e.target.closest('button[data-k]'); if (b) { setTo(b.dataset.k, b.dataset.v); drawSet(); $('set').querySelector(`[data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`).focus() } };
@@ -731,7 +768,7 @@ $('typed').onsubmit = e => { e.preventDefault(); const g = canMove(), i = $('san
 let chat = [], asking = false;
 function drawChat(t) { const C = $('chat'); C.replaceChildren(...chat.map(m => { const p = document.createElement('p'); p.className = m.role === 'user' ? 'me' : ''; p.textContent = m.show; return p })); C.hidden = !chat.length; C.scrollTop = 1e6 }
 async function ask(q) {
-  if (asking || !q.trim()) return; asking = true; $('send').disabled = true;
+  if (asking || !q.trim()) return; if (locked(fenAt(view()))) { chat.push({ role: 'assistant', show: LOCK }); return drawChat() } asking = true; $('send').disabled = true;
   const mode = S.mode, c = view(), fen = fenAt(c), mine = chat, a = { role: 'assistant', show: 'Stellung wird berechnet …' }; mine.push({ role: 'user', show: q }, a); drawChat();
   const upd = t => { a.show = t; if (chat === mine) drawChat() };
   try {
@@ -761,12 +798,23 @@ $('chatF').onsubmit = e => { e.preventDefault(); const q = $('q').value; if (!as
 /* ---------- Start ---------- */
 function start(d) {
   look(); drawCourse();
-  const s = d?.play ? d : ls.get('state'), n = ls.get('new', ['2', 'w', '0']); [$('level').value, $('color').value, $('tc').value] = n;
-  if (s?.play?.id) { S.play = s.play; S.ana = { ...S.ana, ...s.ana }; if (S.ana.review && (S.ana.review.v !== 2 || !S.ana.review.mates)) S.ana.review = null; S.mode = ['play', 'ana', 'train', 'learn', 'list'].includes(s.mode) ? s.mode : 'play'; if (s.tg?.id) { S.tg = s.tg; if (S.tg.ask) { S.tg.moves.pop(); S.tg.ply = S.tg.moves.length; S.tg.ask = null } setTimeout(tTurn, 800) } tLast = Date.now(); if (!S.play.over && fenAt(S.play, S.play.moves.length).split(' ')[1] !== S.play.color) reply(); setMode(S.mode) }
+  const s = d?.play ? d : ls.get('state'), n = ls.get('new', ['2', 'w', '0']); ['level', 'color', 'tc'].forEach((k, i) => { $('newF').elements[k].value = n[i] });
+  if (s?.play?.id) { S.play = s.play; S.ana = { ...S.ana, ...s.ana }; if (S.ana.review && (S.ana.review.v !== 2 || !S.ana.review.mates)) S.ana.review = null; S.mode = ['play', 'ana', 'train', 'learn', 'list'].includes(s.mode) ? s.mode : 'play'; if (s.tg?.id) { S.tg = s.tg; if (S.tg.ask) { S.tg.moves.pop(); S.tg.ply = S.tg.moves.length; S.tg.ask = null } setTimeout(tTurn, 800) } tLast = Date.now(); S.comp = s.comp; if (S.play.on) busy = foeTurn(S.play); else if (foeTurn(S.play)) reply(); setMode(S.mode) }
   else newGame(+n[0], n[1], n[2]);
   drawChat();
   mountBar({ sound: { get: () => set.sound, set: on => setTo('sound', on) }, settings: $('gear').onclick });
-  if (window.claude) sync(); else mountKonto({ owner: () => owner, enter, leave: () => leave(), sync, pending });
+  if (window.claude) sync(); else {
+    online = mountOnline({
+      play: () => S.play, show: showMatch, save: saveMatch, outcome, vals: newVals, visible: () => S.mode === 'play' && !document.hidden,
+      gone() { const g = games.find(x => x.id === S.play.id); S.play.over = g ? { res: g.res, why: g.why } : { res: '*', why: 'Die Partie wurde abgebrochen.' }; busy = false; pre = []; if (S.mode === 'play') refresh(); else save() },
+      fen: L => { const g = mk(START); try { L.forEach(u => g.move(u)) } catch {} return g.fen() },
+      idle: () => S.mode === 'play' && (S.play.over || !S.play.moves.length),
+      badge(n) { const b = $('nav').firstElementChild; b.querySelector('.dot')?.remove(); if (n) b.insertAdjacentHTML('beforeend', `<span class="dot" aria-label="${n} offen">${n}</span>`); document.title = (n ? `(${n}) ` : '') + 'Rochade Schach' },
+      msg: t => { $('status').textContent = t },
+    });
+    mountKonto({ owner: () => owner, enter, leave: () => leave(), sync, pending, online: online.connect });
+  }
+  if (window.claude) $('who').hidden = true; refresh();
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => JSON.parse(JSON.stringify({ play: S.play, tg: S.tg, ana: { ...S.ana, main: undefined }, mode: S.mode })));
 hot?.ready ? hot.ready(start) : start(hot?.data);

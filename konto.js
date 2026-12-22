@@ -2,7 +2,7 @@
    Ohne Anmeldung wird nichts von Google geladen: Das Firebase-SDK kommt erst, wenn jemand
    das Konto-Fenster öffnet oder auf diesem Gerät schon angemeldet ist.
 
-   app: { owner(), enter(uid, remote), leave(), sync(), pending() } – Datenlogik in app.js */
+   app: { owner(), enter(uid, remote), leave(), sync(), pending(), online(cloud) } – Datenlogik in app.js */
 const $ = id => document.getElementById(id);
 const EMU = ['127.0.0.1', 'localhost'].includes(location.hostname) && new URLSearchParams(location.search).has('emu')
   ? { auth: 'http://127.0.0.1:9099', host: '127.0.0.1', port: 8089 } : null; // nur lokale Tests
@@ -31,7 +31,7 @@ async function change(u) {
   if (user?.uid === u.uid) return;
   user = u; name = u.email; draw();
   if (!app.enter(u.uid, remote())) return; // die Seite lädt neu
-  run();
+  run(); app.online(cloud);
   try { const p = await cloud.profile(); if (p && user?.uid === u.uid) { name = p.handle; draw() } } catch {}
 }
 

@@ -1,5 +1,5 @@
 // Offline support. The engine and the Firebase SDK (fixed version, for the account) never change, so they come from the cache first; everything else from the network first, with the cache as fallback.
-const CACHE = 'rochade-3', CORE = ['./', 'index.html', 'app.js', 'review.js', 'explain.js', 'plan.js', 'lessons.js', 'chess.js', 'konto.js', 'pm-setup.js', 'pm-kit.js', 'pm-cloud.js', 'fonts/figtree-latin-wght-normal.woff2', 'fonts/young-serif-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-wght-normal.woff2', 'engine.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'rochade-4', CORE = ['./', 'index.html', 'app.js', 'review.js', 'explain.js', 'plan.js', 'lessons.js', 'chess.js', 'konto.js', 'online.js', 'pm-setup.js', 'pm-kit.js', 'pm-cloud.js', 'pm-friends.js', 'fonts/figtree-latin-wght-normal.woff2', 'fonts/young-serif-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-wght-normal.woff2', 'engine.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('rochade-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

@@ -15,7 +15,7 @@ export function mountBar({ sound, settings }) {
       intro: 'Schach spielen, Partien auswerten und lernen. Alles läuft im Browser, auch offline.',
       sections: [
         { h: 'Bereiche', keys: [
-          ['Spielen', 'Gegen acht Gegner antreten, mit oder ohne Uhr'],
+          ['Spielen', 'Gegen acht Computer-Gegner oder online gegen Freunde, mit oder ohne Uhr'],
           ['Analyse', 'Partie auswerten und Zug für Zug mit Erklärung durchgehen'],
           ['Training', 'Übungspartie mit Patzer-Warnung und Aufgaben aus deinen Fehlern'],
           ['Lernen', '28 Lektionen von den Figuren bis zum Endspiel'],
@@ -26,6 +26,7 @@ export function mountBar({ sound, settings }) {
           ['Rechte Maustaste', 'Pfeil ziehen (Umschalt grün, Alt blau, Ctrl rot), am Handy über «Pfeile»'],
           ['← / →', 'Durch die Züge blättern'],
         ] },
+        { h: 'Online gegen Freunde', p: 'Füge Freunde über ihren Benutzernamen hinzu und lade sie unter «Spielen» ein. Beim Spielen gibt es keine Tipps und keine Bewertung, die findest du in Training, Lernen und Analyse. Solange deine Online-Partie läuft, bleibt ihre Stellung auch in der Analyse gesperrt.' },
         { h: 'Konto', p: 'Mit dem peppigminze-Konto hast du Partien, Aufgaben und Lernstand auf jedem Gerät. Ohne Konto bleibt alles in diesem Browser.' },
       ],
     },
