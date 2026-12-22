@@ -221,6 +221,7 @@ function drawBoard() {
     const el = board.querySelector(`[data-p="${last.uci.slice(2, 4)}"]`), [a, b] = xy(last.uci.slice(0, 2)), [d, e] = xy(last.uci.slice(2, 4));
     el?.animate([{ transform: `translate(${(a - d) * 100}%,${(b - e) * 100}%)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
   }
+  $('preX').hidden = S.mode !== 'play' || !pre.length; $('preX').textContent = pre.length > 1 ? `${pre.length} Premoves abbrechen` : 'Premove abbrechen';
   lastDrawn = fen; noAnim = false;
 }
 function drawArrows() {
@@ -238,14 +239,14 @@ board.addEventListener('contextmenu', e => e.preventDefault());
 const grab = (sq, e) => { const was = sel === sq; sel = sq; arrows = []; noAnim = true; drawBoard(); const el = board.querySelector(`[data-p="${sq}"]`); el.classList.add('drag'); drag = { sq, el, was, x: e.clientX, y: e.clientY, moved: false }; board.setPointerCapture(e.pointerId) };
 board.addEventListener('pointerdown', e => {
   if (e.target.closest('#promo') || S.mode === 'list') return; const sq = sqAt(e); if (!sq || drag || stroke) return;
-  if (e.button === 2 || pen && !e.button) { if (e.button === 2 && pre.length) { pre = []; sel = null; noAnim = true; return drawBoard() } stroke = { from: sq, to: sq, keep: ink }; if (!pen) ink = e.shiftKey ? '#2e9e44' : e.altKey ? '#2878d8' : e.ctrlKey ? '#d62839' : ink; board.setPointerCapture(e.pointerId); return drawArrows() }
+  if (e.button === 2 || pen && !e.button) { if (e.button === 2 && pre.length) return dropPre(); stroke = { from: sq, to: sq, keep: ink }; if (!pen) ink = e.shiftKey ? '#2e9e44' : e.altKey ? '#2878d8' : e.ctrlKey ? '#d62839' : ink; board.setPointerCapture(e.pointerId); return drawArrows() }
   if (e.button) return;
   const g = canMove(), p = pieceMap()[sq];
   if (g) { if (p?.color === g.turn()) return grab(sq, e); if (sel) return attempt(sel, sq) }
   else if (mayPre()) {
     if (sel && sel !== sq && preTargets(pieceMap(), sel).includes(sq) && (p?.color !== S.play.color)) return addPre(sel, sq);
     if (p?.color === S.play.color) return grab(sq, e);
-    if (pre.length || sel) { pre = []; sel = null; noAnim = true; return drawBoard() }
+    if (pre.length || sel) return dropPre();
   }
   if (draws.length && !p) { draws = []; drawArrows() }
 });
@@ -261,6 +262,9 @@ board.addEventListener('pointerup', e => {
 });
 board.addEventListener('pointercancel', () => { drag = stroke = null; noAnim = true; drawBoard() });
 function addPre(a, b) { const p = pieceMap()[a]; pre.push(a + b + (p.type === 'p' && '18'.includes(b[1]) ? 'q' : '')); sel = null; noAnim = true; drawBoard() }
+// Takes back all queued premoves: button below the board, right click, a tap on an empty square or Escape
+function dropPre() { pre = []; sel = null; drag = null; noAnim = true; drawBoard() }
+$('preX').onclick = dropPre;
 function runPre() { if (!pre.length) return; const u = pre.shift(), g = canMove(); let ok = null; if (g) try { ok = g.move(u) } catch {} if (!ok) { pre = []; noAnim = true; return refresh() } noAnim = true; userMove(ok.lan) }
 async function attempt(from, to) {
   const g = canMove(), ms = g ? g.moves({ square: from, verbose: true }).filter(m => m.to === to) : []; sel = null;
@@ -280,6 +284,7 @@ let ac; function beep(cap) { if (!set.sound) return; try { ac ??= new AudioConte
 
 /* ---------- Moves ---------- */
 function push(c, uci) {
+  if (c === view()) draws = []; // own arrows and marks last until the next move
   const m = toMove(mk(fenAt(c)), uci);
   if (c.ply < c.moves.length) { if (c.moves[c.ply].uci === m.uci) { c.ply++; beep(m.cap); return } if (c === S.ana && !c.main) c.main = { moves: c.moves, ply: c.ply, review: c.review }; c.moves = c.moves.slice(0, c.ply); c.review = null }
   else if (c === S.ana && c.review) { c.main ??= { moves: c.moves, ply: c.ply, review: c.review }; c.moves = c.moves.slice(); c.review = null }
@@ -290,7 +295,6 @@ function userMove(uci) {
   if (inGame()) return tMove(uci);
   if (S.mode === 'train') return checkPuzzle(uci);
   if (S.mode === 'learn') return checkLesson(uci);
-  draws = S.mode === 'play' ? draws.filter(d => d.u !== uci.slice(0, 4)) : [];
   if (S.mode === 'ana') cancelReview();
   push(c, uci);
   if (S.mode === 'play') { tick(true); if (!finish()) reply() }
@@ -645,7 +649,7 @@ $('nav').onclick = e => { const m = e.target.closest('button')?.dataset.m; if (m
 [...$('nav').children].forEach((b, i) => b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 100 100" aria-hidden="true">${PIECES['pqnbr'[i]]}</svg>`));
 $('steps').onclick = e => { const s = e.target.dataset.s, c = view(); if (s === 'flip') { c.flip = !c.flip; noAnim = true; refresh() } else if (s === 'draw') { pen = !pen; sel = null; refresh() } else if (s) go({ first: 0, prev: near(-1), next: near(1), last: c.moves.length }[s]) };
 $('moves').onclick = e => e.target.dataset.i && go(+e.target.dataset.i);
-addEventListener('keydown', e => { if (e.target.closest('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return; const c = view(), p = { ArrowLeft: near(-1), ArrowRight: near(1), Home: 0, End: c.moves.length }[e.key]; if (p != null) { e.preventDefault(); go(p) } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && S.mode === 'play' && (pre.length || sel)) return dropPre(); if (e.target.closest('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey) return; const c = view(), p = { ArrowLeft: near(-1), ArrowRight: near(1), Home: 0, End: c.moves.length }[e.key]; if (p != null) { e.preventDefault(); go(p) } });
 $('level').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${l.n}</option>`).join('');
 function newGame(level, col, tc, les) {
   playTok++; busy = false; if (col === 'r') col = Math.random() < .5 ? 'w' : 'b'; const [b, i] = tc.split('+').map(Number);
